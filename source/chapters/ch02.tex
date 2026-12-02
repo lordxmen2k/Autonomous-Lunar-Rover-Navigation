@@ -1,0 +1,367 @@
+% =====================================================================
+%  Chapter 2
+% =====================================================================
+\chapter{What the Moon Is Made Of}
+\label{ch:terrain}
+
+A rover's capability is set by the ground it must cross, and lunar ground is
+not a generic rough surface. It has a specific microphysical structure, a
+specific strength, a specific way of failing under a wheel, and a specific
+thermal and illumination regime. This chapter describes that ground, because
+every later decision --- the wheel design, the cost function, the power budget
+--- is a consequence of it.
+
+\section{Regolith: what it is}
+
+The lunar surface is covered, to a depth of several metres in most places, by
+\emph{regolith}: unconsolidated material produced by the steady bombardment of
+the surface by micrometeorites, which shatters rock into angular fragments
+down to the dust size, and by the equally steady arrival of cometary and
+asteroidal debris.
+
+Three properties of this process matter to a rover, and each is a direct
+consequence of the impact history.
+
+\subsection{It is angular}
+
+Regolith particles are jagged and sharp-edged, not rounded. Sedimentary and
+river-transported materials on Earth are rounded by abrasion; regolith\idx{regolith} is
+fractured, not abraded. The consequence is a high angle of internal friction\idx{angle of internal friction}
+and a genuine resistance to shear that depends on the interlocking of the
+particles rather than on cohesion.
+
+The angle of internal friction for lunar regolith is typically quoted in the
+range of 30 to 45 degrees, with the cohesion negligible. That number is the
+angle of repose of the material, and it is also, approximately, the steepest
+slope a wheeled vehicle can climb indefinitely on a slope of loose material.
+Beyond it, the material fails in shear and the vehicle slides, regardless of
+its traction.
+
+\subsection{It is cohesionless but not smooth}
+
+A cohesionless material can be modelled as a frictional continuum. Bekker\idx{Bekker parameters}'s
+theory, developed for agricultural and off-road engineering and then applied
+to the Moon, treats the soil as a set of springs and shears under the wheel,
+with two parameters describing the response: a \emph{cohesive modulus}
+$c$, in pascals, capturing the material's resistance to compression in
+complete, and a \emph{frictional modulus} $k_\varphi$, in pascals per
+millimetre, capturing the additional resistance that arises from shear
+displacement. A third parameter, the deformation exponent $n$, describes how
+the sinkage scales with the length of the contact patch.
+
+The standard Bekker relation for the sinkage $z$ of a wheel of width $b$
+under load $W$ is
+
+\begin{equation}
+z = \left[\frac{W}{k b l}\right]^{\frac{1}{n+1}} \left(\frac{l}{b}\right)^{\frac{n}{n+1}},
+\label{eq:bekker}
+\end{equation}
+
+where $l$ is the contact length and $k = (c/b) + k_\varphi$ is the combined
+modulus of soil deformation.
+
+For the Moon, the parameters have been estimated directly from Surveyor and
+Apollo measurements and were used in the design of the Apollo Lunar Roving\cite{gromov1996}
+Vehicle: $c \approx 1400\,\mathrm{Pa}$, $k_\varphi = 820\,\mathrm{Pa/mm}$,
+and $n = 1$. For a 10 mm wide contact, $k = (1400/10) + 820
+\approx 960\,\mathrm{Pa/mm}$.
+
+\subsection{It has a hard layer beneath a soft one}
+
+Bootprints left by the Apollo astronauts, and the tracks left by the Lunokhod
+rovers, show a consistent pattern: a thin, disturbed surface layer several
+centimetres deep over a considerably more compacted substrate. The
+measurement that matters here is that the substrate is not uniform. Averaged
+over the bootprints, the subgrade reaction modulus is about
+$800\,\mathrm{Pa/mm}$, close to the design value. But the 95th percentile
+of the same measurements implies a modulus of about $200\,\mathrm{Pa/mm}$,
+meaning that patches exist in which the surface is five times softer than
+average.
+
+This has a direct and expensive consequence. Recomputing the wheel
+compression for that soft case gives a sinkage of about 44 mm rather than
+13 mm --- more than triple --- and a rolling resistance of 47 percent of wheel
+load rather than 19 percent. At that level, the source document notes
+obliquely but pointedly, the soil cannot support the wheel and load
+combination for any practical value of wheel stiffness, and a tracked vehicle
+might be required.
+
+That is the single most under-appreciated fact about lunar mobility. The
+dangerous terrain is not the average terrain. It is the fifth-percentile
+terrain, and a rover designed against the average will find it.
+
+\section{What a wheel actually has to do}
+
+The engineering problem for a wheeled vehicle is therefore not \emph{rolling}
+over regolith --- that is comparatively benign --- but generating enough
+traction to climb a slope and to survive a soft patch.
+
+\subsection{Grousers}
+
+The Apollo wheels were machined aluminium, 32 cm in diameter, 9 cm wide, with
+a raised grouser pattern: 30 grousers on the Apollo LRV, arranged in a
+V-pattern so that material is pushed aside rather than bulldozed. The Yutu-2
+wheels use an aluminium hub with mesh and 24 grousers in two staggered rows,
+a configuration chosen for low weight while retaining load capacity and
+traction.
+
+The function of a grouser is to convert the wheel's rotation into a
+displacement of soil, which is converted into a shear force at the soil
+surface. Without grousers a wheel slips on regolith; the same is true of a
+tire on sand, and the physics is identical.
+
+\subsection{Drawbar pull}
+
+The quantity that characterises a vehicle's ability to pull itself through
+soil is the \emph{drawbar pull\idx{drawbar pull}}: the horizontal force the vehicle must
+develop to move against soil resistance. The NASA Glenn Research Center has
+published detailed procedures for measuring it, and the free-body diagram
+they use is worth reproducing, because it is the equation a rover's power
+budget is built on.
+
+For a vehicle with an arbitrary number of axles, the applied drawbar pull
+satisfies
+
+\begin{equation}
+F_{DP} = \sum F_{axles} - \sum R_{axles} - m a ,
+\label{eq:drawbar}
+\end{equation}
+
+where $F_{axles}$ are the tractive forces developed at each axle,
+$R_{axles}$ the resistances opposed at each axle, $m$ the vehicle mass and
+$a$ its acceleration. In steady motion on a slope, $a = 0$ and the tractive
+forces must cover both the rolling resistance and the component of gravity
+along the slope.
+
+The resistances themselves are dominated by the soil. Bekker's rolling
+resistance for a rigid wheel on a deformable soil is
+
+\begin{equation}
+R = \frac{W}{l}\left[\frac{c}{k} + \frac{k_\varphi b}{k} z\right] ,
+\label{eq:rolling}
+\end{equation}
+
+in which the first term is the cohesive contribution and the second is the
+frictional contribution, proportional to sinkage $z$.
+
+\subsection{The number that matters}
+
+Combining these gives the result that frames the whole energy discussion. For
+the representative wheel analysed in the Lunar Geotechnical Institute's
+trafficability study, the rolling resistance was computed to be about 19
+percent of the wheel load, and the energy consumed in compressing the soil\cite{carrier1991}
+was equivalent to climbing a rigid slope of about 11 degrees. The Apollo
+Lunar Roving Vehicle, by comparison, consumed energy equivalent to about
+1 degree of slope.
+
+\begin{deeper}{Why 11 degrees against 1 degree is the whole story}
+Read that comparison carefully, because it is easy to misread as a statement
+that the LRV was inefficient. It is not. The LRV was efficient: it achieved
+about 0.08 Wh per kilogram per kilometre of travel, a figure that stands as a
+benchmark for wheeled lunar mobility to this day.
+
+The comparison is between two different consumers of the same energy budget.
+The LRV's 1 degree was the energy consumed in \emph{climbing its own
+gradient}. The 11 degrees was the energy consumed in \emph{deforming the
+ground it drove on}. The terrain the LRV drove over was, by this measure,
+nearly free; the regolith was not. And the regolith term is not a fixed cost
+that a better-designed rover can design away --- it scales with the load and
+with the softness of the soil, which is set by the geology.
+
+The practical consequence for a prototype is that the wheel and the load
+matter more than the route. A rover that reduces its ground pressure by
+widening its wheels, or that reduces its mass, reduces the soil term
+directly. A rover that improves its route planning does not, because the
+soil term is paid per metre regardless of how cleverly the metre was chosen.
+Route optimisation earns its keep on the \emph{gradient} term and on the
+risk term; it cannot rescue a rover that is too heavy for the ground it is
+on.
+\end{deeper}
+
+\section{Craters, and why they are not simply large rocks}
+
+NASA's rover mobility best-practices document distinguishes two kinds of
+obstacle, and the distinction is fundamental to this book.
+
+\emph{Positive obstacles} are features the vehicle must climb over: rocks,
+ridges, crater\idx{crater} rims. For these, the vehicle's qualifier for success is
+usually binary --- it can traverse the rock or it cannot.
+
+\emph{Negative obstacles} are features the vehicle must descend into or
+across: crater interiors, pits, troughs. For these, the challenge is that one
+or two wheels at a time must pass through without becoming stuck.
+
+The same document records a qualification test for the VIPER rover programme
+in which a mobility test platform was driven over rocks 20 cm in height on
+an incline. In some cases the platform traversed the rock easily; in others
+it failed. The determining factor was the shape and orientation of the rock
+and how it was embedded in the soil. A rock resting loose on the surface with
+a gradual contact face was climbed. A rock embedded in the soil with a nearly
+vertical contact face stopped the rear wheel dead.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_crater\_sfd.pdf}
+  \caption{The cumulative crater size-frequency distribution of the LROC
+  catalogue: the number of catalogued craters whose diameter exceeds a
+  threshold, against that threshold. The dashed line is a least-squares fit of
+  $\log_{10} N(>D)$ against $\log_{10} D$ over 5.5 to 19\,km, giving an
+  exponent of $\gamma = 2.51$. The count decreases monotonically with
+  diameter, as it must. Data: the LROC crater catalogue published with the
+  DeepMoon project; 14,914 standard-tagged craters between 5 and
+  20\,km.}
+  \label{fig:sfd}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_lroc\_strip.pdf}
+  \caption{The imagery the catalogue was built from: a Lunar
+  Reconnaissance Orbiter wide-angle strip at 1,180 metres per pixel, with
+  a region shown at full resolution. The scale is the argument. Craters
+  above roughly 5 kilometres are catalogued and can be planned around
+  from orbit; the crater population that a rover actually meets is smaller
+  than the catalogue\idx{crater catalogue} can see, and the same image that
+  resolves a five-kilometre crater cannot resolve a fifty-centimetre one.
+  A catalogue is therefore a route-planning input, never an
+  obstacle-avoidance input. Image: the LROC and Kaguya strip published with
+  the DeepMoon project.}
+  \label{fig:lroc}
+\end{figure}
+
+\section{The scale of the crater problem}
+
+Figure~\ref{fig:sfd} shows the cumulative crater size-frequency distribution
+measured from the LROC catalogue: the number of catalogued craters whose\cite{deepmoon}
+diameter exceeds a threshold $D$, against $D$ itself. The distribution is
+well described by a power law over the measured band,
+
+\begin{equation}
+N(>D) \propto D^{-\gamma}, \qquad \gamma \approx 2.5 ,
+\label{eq:sfd}
+\end{equation}
+
+and the corresponding differential density, the number of craters per unit
+area per unit diameter, falls as $D^{-3.5}$.
+
+That exponent is the reason the crater problem does not solve itself. The
+density of craters of a given size rises steeply as the size falls, and
+extrapolating the fitted law below the 5\,km limit of the catalogue --- an
+extrapolation, and marked as such in Figure~\ref{fig:density} --- implies
+that the metre-scale crater population is not sparse at all.
+
+But there is a second, more immediately useful observation. The hazard to a
+rover is not the \emph{largest} crater it might meet; a crater of kilometres
+across is something to be planned around and is visible in an orbital image
+long before the rover arrives. The hazard is the crater at the scale of the
+rover's own perception horizon --- metres to tens of metres --- and those are
+far too numerous to be catalogued and far too small to be resolved from
+orbit.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_crater\_hazard.pdf}
+  \caption{The differential areal density of lunar craters against diameter.
+  The filled circles are measured from the LROC catalogue over the band it
+  covers; the dashed line is the fitted law from
+  Figure~\ref{fig:sfd}. The dotted line extends that law below the
+  catalogue's 5\,km limit, and is an \emph{extrapolation}, not a
+  measurement: the catalogue says nothing about craters smaller than
+  5\,km, and the vertical rule marks the boundary. The message of the
+  figure is the slope. Between the catalogue limit and rover scale the
+  density rises by roughly nine orders of magnitude, which is why a
+  kilometre-scale crater catalogue is a route-planning input and not an
+  obstacle-avoidance input.}
+  \label{fig:density}
+\end{figure}
+
+This is the argument for a two-scale architecture, and it is developed fully in
+Chapter~\ref{ch:craters}: a global planner working from a map or an orbital
+elevation model must reason about the crater population at kilometre scale,
+where it is sparse and knowable; a local reflex layer working from camera
+imagery must reason about the population at metre scale, where it is dense and
+must be detected in real time from the vehicle's own sensors.
+
+\section{Illumination and the fourteen-day night}
+
+The third constraint on the ground is that the ground is lit from one direction
+only, and that the lighting cycle is extreme.
+
+\subsection{No atmosphere means binary shadow}
+
+With no atmosphere, there is no diffuse illumination, so a shadowed region
+receives essentially no light from the sky. The lunar surface has an
+albedo of roughly 0.12, so it does bounce light, and a shadowed slope facing a
+sunlit wall will receive some indirect illumination --- but the ratio between
+a sunlit slope and an adjacent shadow at typical solar elevations is
+measured in tens, not units. Stereo matching, which requires overlapping
+texture in two images, fails on textureless shadow and produces
+catastrophically wrong depths exactly where the depth matters most, which is
+at the base of an obstacle.
+
+\subsection{The night is fourteen Earth days long}
+
+A lunar day is about 29.5 Earth days, of which the surface spends roughly
+fourteen days in darkness. This is not a power problem that a bigger battery
+solves; it is a thermal problem, and it is the reason the Yutu-2 rover
+survived at the lunar farside, where it entered a deep shadow region in
+2019 and remained there for months.
+
+Two strategies exist and both are worth understanding. A rover can carry a
+radioactive power source, which is what Perseverance does: the Multi-Mission
+Radioisotope Thermoelectric Generator converts the decay heat of plutonium-238
+into electricity continuously, with no dependence on where the sun is. It is
+expensive, heavy, and politically sensitive. Alternatively a rover can be
+designed to \emph{survive} the night rather than to run through it, using a
+thermal design with very low power draw and insulation. Yutu-2 took a third
+path: the Chang'e 4 lander carries a radioisotope thermoelectric generator and
+three radioisotope heater units, and the Yutu-2 rover itself is also equipped
+with a radioisotope thermoelectric generator, so that it had heat available
+through the night. The first lunar night bottomed out at about $-190\,^{\circ}\mathrm{C}$.
+
+For a prototype on Earth, neither of these is relevant, and a builder should
+know exactly which lunar constraints they are modelling. Chapters~\ref{ch:power}
+and~\ref{ch:thermal} treat them separately, because a solar-powered Earth
+prototype and a solar-powered lunar prototype have completely different power
+budgets.
+
+\begin{keytakeaways}
+\item Regolith is angular, cohesionless, and modelled by two numbers: the
+cohesive modulus $c \approx 1400\,\mathrm{Pa}$ and the frictional modulus
+$k_\varphi = 820\,\mathrm{Pa/mm}$, with deformation exponent $n = 1$ for
+lunar soil.
+\item The combined modulus $k \approx 960\,\mathrm{Pa/mm}$ gives a rolling
+resistance near 19 percent of wheel load in average soil, and 47 percent in
+the soft patches that make up the worst few percent of the surface. A rover
+designed against the average will find the worst case.
+\item Soil compression alone costs the Apollo rover the energy equivalent of
+an 11 degree slope, against about 1 degree for the terrain it actually
+climbed. The ground is ten times more expensive than the hill.
+\item NASA's mobility guidance separates \emph{positive} obstacles (climbed
+over) from \emph{negative} obstacles (descended into). A 20\,cm rock may be
+untraversable or trivial depending on its shape, orientation and how it is
+embedded.
+\item The crater size-frequency distribution has an exponent near 2.5, so
+hazard density rises steeply toward smaller sizes. A kilometre-scale
+catalogue is a route-planning input; obstacle avoidance has to happen at
+metre scale, in real time, from the vehicle's own cameras.
+\item The lunar night is fourteen Earth days long, and it is a thermal
+problem before it is a power problem.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"Lunar dust is like beach sand."} It is more like
+volcanic ash or pulverised glass, and it is electrostatically charged in a
+way that beach sand is not, so it adheres and is not blown away.
+\item \textbf{"Rolling resistance is small, so the regolith is easy."}
+Rolling resistance is about 19 percent of wheel load in average soil. That is
+not small; it dominates the energy budget of a low-speed vehicle.
+\item \textbf{"A crater is a big rock."} A crater is a \emph{negative}
+obstacle. The vehicle must descend into it and climb out, and the material at
+the rim may be a completely different, much more friable deposit than the
+surface around it.
+\item \textbf{"Landing sites are chosen to be safe."} Landing sites are
+chosen for illumination and geometry and then surveyed. The regolith under a
+lander is disturbed and its strength is not what the surrounding terrain
+suggests.
+\end{commonmyths}\cite{carrier1991}

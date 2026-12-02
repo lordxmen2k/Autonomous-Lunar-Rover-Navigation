@@ -1,0 +1,23 @@
+Findings report delivered — 69 primary sources, all DOIs Crossref-verified, every claim tagged to a source with an explicit unverified-gaps section.
+
+<deliver-assets>
+<media type="md" src="commit-id-469667597652271" caption="Rover navigation planning stack — structured findings report (69 primary sources)" name="ROVER_NAV_FINDINGS.md" />
+</deliver-assets>
+
+## The six answers, condensed
+
+**1. Global planning on DEM.** Only **one** algorithm family is verified in rover flight software: **Field D\*** (Ferguson & Stentz 2006, DOI 10.1002/rob.20109), flown on MER (Spirit/Opportunity) — Carsten et al., IEEE Aero 2007 (10.1109/AERO.2007.352683), JFR 2009 (10.1002/rob.20287), NTRS 20100010963. The local planner is **arc voting** over a GESTALT-family stereo goodness map; Field D\* supplies path-cost votes. **DWA, TEB, MPPI, Hybrid A\*, Theta\*, state lattices, visibility graphs: no rover flight use verified.** Hybrid A\* is autonomous-driving. Perseverance's path planner is **ENav** (Toupet et al., IEEE T-Field Robotics 2025) — the *Mars 2020 OnBoard Planner* is a **scheduler**, not a path planner. VIPER plans globally on the ground (brute-force illumination/Earth-visibility horizons over a 20 m DEM, 6 months). ExoMars uses CNES **AutoNav** (AutoTrav / CheckPath modes) with a two-step wheel-scale + rover-model traversability assessment.
+
+**2. Traversability.** Verified thresholds: MER/MSL treat **>20 cm** features as obstacles; MER static tip-over **45°** but *"slippage, rather than drive torque or stability, is usually the limiting"* factor; MSL wheel **0.5 m**, rocker-bogie climbs **~1.5× wheel diameter**, required climb **0.5 m** (Haggart et al. 2008); MSL world map **40×40 cm²** cells, bogie/differential limits **17°/7°**, pitch/roll **±15°**; Perseverance ENav planning tilt **16°→20°→24°**, vehicle tilt limit **25°**, Autonav slip allowed to **80%**; VIPER **15° slope / 20 cm step**, **50 h** dark survival, **~9 h** ops in shadow.
+
+**3. Local planning.** Research stack (DWA/TEB/MPPI) vs flight stack (arc voting) is a wide gap; the 20 MHz RAD6000/97-task budget drove that design. Legged: SpaceBok (**110 cm²** passive-adaptive planar feet, **12 mm** grousers → **+22–66 %** traction, static+dynamic locomotion on **25°** Mars-analog slopes — Field Robotics 2022, DOI 10.55417/fr.2022030, arXiv:2106.01974), ANYmal parkour (10.1126/scirobotics.adi7566), iPlanner (RSS 2023, ESDF cost map). Planetary-specific c-space/contact planning: **not confirmed**.
+
+**4. Crater.** Your substance is right and I've sourced it — but the attribution is wrong on three counts. **Eagle Crater was Opportunity, Jan 2004** (~20 m, loose sand; egress hit **100 % slip over a 12.5 m uphill segment**, finished cross-slope ~45° off uphill). **Spirit summited Husband Hill 29 Sep 2005**; it was immobilised in soft soil at **"Troy" on 1 May 2009** — NASA: *"wheels unable to generate traction."* The best modern case is **Perseverance out of Jezero (sol 1358, 14 Dec 2024)**, first autonomous nav on **>20°** slopes, **94 % slip** at ~20°. **ExoMars has no crater case** — the rover never landed (2022 failure, now 2028).
+
+**5. Efficiency metrics.** Three objectives are real and documented (SEXTANT: distance / time / energy). Verified formulas: **F_DP = ΣF_axles − ΣR_axles − m·a**; slip **i = (r_r·ω − v)/(r_r·ω)**; **TR = (v_ref − v)/v_ref** (60 % TR ⇒ 27 % of vehicle weight); **PN = P/(W·v)** or **E/(W·d)**; **η = F_DP·v/P**; Bekker **p = (k_c/b + k_φ)zⁿ**; Janosi–Hanamoto **τ = τ_max(1 − e^(−J·s/K_s))**. ⚠ The J/m³ "specific energy" definition is **unverified** — use PN and η instead.
+
+**6. Energy-aware.** Canonical method is Otten et al., ICRA 2015 (**10.1109/ICRA.2015.7139751**): SPICE + ray-traced shadows on a LOLA/LROC DEM, then **connected-component analysis over (x, y, t)** so the route is illuminated *at all times*, not in a static snapshot. Dust: PV output **halved by <3 mg/cm²**; Sojourner lost **0.28 %/day** PV efficiency (NASA NTRS 20220008062). Spirit's real datapoint: **~89 Wh/Martian-day** in the 2008 dust season vs **~700 Wh/day** nominal.
+
+**Corrections you should act on:** "Maestro" = JPL's *ground* activity planner (NPO-45871-1), not a path planner; **"MOVa" does not exist** in NASA/JPL/NTRS — the verified stack is GESTALT + Field D\* + AutoNav/ENav + Maestro; the Pragyan IEEE paper is paywalled; Yutu-2's search algorithm isn't publicly documented; the Chang'e-4 RHU claim is secondary-only.
+
+Everything above is backed by PDFs and text extracts now sitting in `/workspace/research/pdfs/` (35) and `/workspace/research/txt/` (32) — all figures quoted are lifted from those files, not from snippets. Findings also persisted to agent memory as topic `rover-navigation-primary-sources`.

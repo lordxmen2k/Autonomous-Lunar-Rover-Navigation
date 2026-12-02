@@ -1,0 +1,12 @@
+{
+  "requests": [
+    {
+      "aspect_ratio": "2:3",
+      "area": "4K",
+      "n": 1,
+      "output_format": "jpeg",
+      "output_file": "cover_art",
+      "prompt": "Vintage NASA mission poster artwork, 1960s aerospace style: a six-wheeled autonomous lunar rover with a rocker-bogie suspension and a tall camera mast, driving across a cratered grey lunar plain toward a distant crater rim. A low sun near the horizon throws very long, hard-edged black shadows across the regolith, and a crater in the middle distance casts a deep shadowed interior. The rover's own shadow stretches across the ground. Lithographic screen-print texture, visible ink grain and slight misregistration, limited palette of warm bone white, muted ochre, deep charcoal black and a single faded teal accent. Wide empty sky occupying the upper third of the frame for typography. Restrained, geometric, hopeful, mid-century. No text, no lettering, no numbers, no logos, no badges, no watermark, no signatures, no people, no borders or frames."
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+% =====================================================================
+%  Chapter 23
+% =====================================================================
+\chapter{Testing}
+\label{ch:testprotocol}
+
+Every threshold in this book is a number that somebody measured. This chapter
+is about how to measure them, and it is the chapter that turns the book from
+a design into a machine.
+
+\section{The principle}
+
+The rover's capabilities are not properties of the design. They are
+properties of the design \emph{as built}, measured on the soil the rover
+will actually encounter. A chassis specification says the rover can climb a
+60\,mm step; only a drawbar pull\idx{drawbar pull} test on a bed of simulant\idx{regolith simulant} says whether
+it can, and the second number will be smaller.
+
+The consequence is that the thresholds that the cost map uses must come from
+measurement\idx{measurement}s, and the measurements must be taken on the machine that will
+fly.
+
+\section{Level 1: the mechanical tests}
+
+These are bench tests on the rover with its software absent or idle.
+
+\subsection{Drawbar pull}
+
+The drawbar pull test measures the horizontal force a vehicle must develop to\cite{glenn2016}
+move against soil resistance. The NASA Glenn Research Center has published
+detailed procedures, and the free-body diagram they use is the basis of\cite{glenn2016}
+Equation~\ref{eq:drawbar}.
+
+For a wheeled rover the procedure is: prepare a bed of simulant of known
+condition, attach the drawbar to the vehicle at a defined hitch point,
+apply the force through a controlled ramp or a spring scale, and measure the
+applied force, the travel distance, the wheel rotation and the sinkage
+together.
+
+What is recorded, for each test point, is the applied drawbar pull, the
+traction coefficient, the travel reduction, and the sinkage.
+
+\subsection{What the results give}
+
+Fitting the results to the Bekker model of
+Equation~\ref{eq:rolling} yields the soil's parameters --- the cohesive
+modulus $c$, the frictional modulus $k_\varphi$ and the exponent $n$ ---
+for the particular simulant bed used. Those fitted parameters then go into
+the cost function of Chapter~\ref{ch:energy}, and the cost function becomes
+a real prediction rather than an assumption.
+
+This is the single most valuable measurement in the whole programme, and it
+is also the one most often skipped, because the rover appears to work well
+enough without it.
+
+\subsection{Sinkage and the soft patch}
+
+The drawbar test should be repeated on beds of different conditions: fresh
+loose simulant, and simulant that has been compacted by earlier passes. The
+difference between them is the soft-patch effect of
+Chapter~\ref{ch:terrain}, and it is the effect that will decide whether a
+traverse is possible.
+
+A useful additional measurement is the \emph{compaction profile}: the
+resistance of the bed at increasing depths, which tells the builder how
+quickly the rover will trench itself into a soft bed on repeated passes.
+This is the mechanism by which a rover that drives the same route twice
+fails on the second pass.
+
+\section{Level 2: the traversability tests}
+
+These are the tests that produce the thresholds the cost map uses.
+
+\subsection{Step height}
+
+Place a series of blocks of increasing height in the rover's path and drive
+at it. The step height at which the rover fails is the threshold, and the
+test must be repeated with blocks of different shapes, because
+Chapter~\ref{ch:detection} established that a rock's shape and orientation
+matter as much as its height.
+
+The result is a distribution, not a number: a height at which the rover
+succeeds with a favourable block and fails with an unfavourable one. The
+threshold the cost map uses must be set at the bottom of that distribution,
+not the top.
+
+\subsection{Pit depth}
+
+The same procedure with negative features: a trench of increasing depth, and
+a lip the rover must drop from. The pit limit is the depth at which the
+opposite rocker or the belly pan contacts the ground.
+
+\subsection{Slope}
+
+A ramp at increasing angles, in the sunlit condition and then in shadow,
+because a shadowed slope has a different traction. The slope limit has two
+numbers: the geometric limit at which the material shears, and the
+practical limit at which the rover can still make progress.
+
+\subsection{Traction limit}
+
+The angle at which the rover begins to slip without climbing, measured on
+regolith. This is the number that the static tip-over limit of 45 degrees
+obscures, and the published MER guidance is explicit that slippage rather
+than stability is usually the limiting factor.
+
+\subsection{Crater entry}
+
+The crater test of Chapter~\ref{ch:bringup}, run as a parameter sweep. The
+measured quantity is the rim height at which the rover's willingness to
+enter changes, and it must be measured separately for a rim of loose
+material and a rim of compacted material, because they are not the same
+number.
+
+\section{Level 3: the software tests}
+
+These are automated and they are run on every change.
+
+\subsection{Unit tests for the geometry}
+
+The elevation map's projection, the rectification, the disparity-to-depth
+conversion, the bird's-eye-view transform. Each has a synthetic input with a
+known output, and each is tested to a tolerance derived from the
+specification rather than from the implementation.
+
+\subsection{Property tests for the planner}
+
+The safety properties of Chapter~\ref{ch:global}, run over many random cost
+maps:
+
+\begin{itemize}
+\item No returned path touches a cell of infinite cost.
+\item If a path exists, one is returned.
+\item If no path exists, failure is reported rather than a truncated path.
+\item The reported cost of the path equals the sum of the cell costs along
+it.
+\end{itemize}
+
+These are cheap to write and they catch most of the regression\idx{regression test}s that matter.
+
+\subsection{The refusal test}
+
+The assertion that matters most, and the one to write first: construct a
+scenario in which the progress term strongly favours crossing an impassable
+cell, and confirm that the local planner refuses. Then repeat with the
+progress weight set to an absurdly large value, and confirm that it still
+refuses.
+
+\subsection{Regression on recorded imagery}
+
+The perception stack is run over a fixed set of recorded images --- orbital
+narrow-angle frames, real rover images from the Apollo and Chang'e missions,
+and the rover's own recorded drives --- and the outputs are compared against
+stored references. Any change in the outputs is a change in behaviour, and
+it must be justified.
+
+This is the test that catches the perception regressions that no unit test
+will, and it costs nothing once the images are recorded.
+
+\section{Level 4: system tests}
+
+These are the tests that exercise the whole machine on the simulant bed.
+
+\begin{enumerate}
+\item \textbf{The traverse test.} Drive a route of known length on a known
+bed and record the distance covered, the energy consumed, the slip, and the
+time. The energy figure is the specific energy of
+Equation~\ref{eq:specenergy}, and it is the number that the power budget
+is checked against.
+\item \textbf{The obstacle course.} A course with obstacles of varying size
+and shape, and the rover's success fraction recorded.
+\item \textbf{The crater course.} A course with craters, and the rover's
+success fraction and refusal record.
+\item \textbf{The illumination test.} The same course with the sun at
+different elevations, and the results compared. This is the test that
+Chapter~\ref{ch:illumination} implies and that no indoor test can replace.
+\item \textbf{The endurance test.} The rover driven for a full simulated
+day, with the power budget monitored, and the state of charge at the end
+recorded.
+\end{enumerate}
+
+\section{Reporting the results}
+
+The measurements are worth as much as the machine, and they should be
+recorded in a form that another builder can use.
+
+For each measurement, record the setup (the simulant and its condition, the
+rover's configuration, the software version), the method, the raw data, the
+uncertainty\idx{uncertainty}, and what was not measured.
+
+The uncertainty is the part most often omitted and the part most needed.
+A drawbar pull measured once, on one bed, on one day, has an uncertainty
+that comes from the variability of the soil --- and the variability of the
+soil is the phenomenon under study. The fifth-percentile softness of
+Chapter~\ref{ch:terrain} is exactly this kind of uncertainty, and it is the
+one that decides whether a mission succeeds.
+
+\begin{keytakeaways}
+\item A rover's capabilities are properties of the machine as built on the
+soil it will meet, not properties of the specification. The measured number
+is always below the specified one.
+\item The drawbar pull test is the most valuable measurement in the\cite{glenn2016}
+programme: it fits the soil's parameters, which then make the cost function
+a prediction rather than an assumption.
+\item Repeat the drawbar test on a compacted bed as well as a fresh one.
+The difference is the soft-patch effect, and it decides whether a traverse
+is possible.
+\item Step height has a distribution, not a value, because shape and
+orientation matter. Set the threshold at the bottom of the distribution.
+\item The safety properties of the planner are cheap to test as properties
+over random cost maps, and the refusal test is the one to write first.
+\item Run the perception stack over recorded imagery on every change. It is
+the only regression test that catches perception changes.
+\item Record the uncertainty with every measurement, because the variability
+of the soil is the phenomenon being studied.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The rover climbs 60\,mm steps, so set the threshold at
+60\,mm."} That is the specification. The measured value is lower, and the
+measured value is the one that will be used.
+\item \textbf{"The drawbar test is for the mechanical engineers."} It is
+for the cost function. Without it, the energy model of
+Chapter~\ref{ch:energy} is a set of plausible shapes with no scale.
+\item \textbf{"One measurement of the soil is enough."} The interesting
+quantity is the distribution. A rover designed for the mean soil finds the
+fifth percentile.
+\item \textbf{"The tests can be automated later."} The property tests and
+the recorded-imagery regression can be automated immediately, and they are
+what let the rest of the software change safely.
+\end{commonmyths}

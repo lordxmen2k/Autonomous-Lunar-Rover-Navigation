@@ -1,0 +1,231 @@
+% =====================================================================
+%  Chapter 3
+% =====================================================================
+\chapter{Knowing Where You Are}
+\label{ch:state}
+
+A planner operating on a map is useless if the map does not correspond to where
+the vehicle is. This chapter is about the state estimation that sits
+underneath every decision the rover makes, and about the specific ways in which
+lunar state estimation fails.
+
+\section{There is no absolute frame}
+
+The Moon has no GNSS, no usable magnetic field, and no atmosphere. A rover's
+position must therefore be established in one of three ways, and only the first
+is absolute in any meaningful sense.
+
+\subsection{Terrain-relative navigation}
+
+Terrain-relative navigation matches features in the rover's camera images
+against features in an orbital image of the same region. The transformation
+between the two gives the rover's position directly, without any accumulated
+error from wheel rotation.
+
+The method's weaknesses are exactly the mirror image of its strengths. It
+requires the orbital image to be of the same terrain, at comparable
+resolution, and to have been captured under comparable illumination. It fails
+in the dark, in shadow, when the camera sees a field of uniform regolith, and
+when the orbital image predates a change to the surface. It also cannot
+contribute to a continuous trajectory: it is a discrete fix, and the rover is
+usually moving when it is acquired.
+
+\subsection{Visual odometry}
+
+Visual odometry (VO) estimates the motion of the camera between successive
+frames by tracking terrain features and solving for the rigid transform that
+maps one image onto the next. It is the workhorse of planetary state
+estimation, because it needs nothing but the images the rover is taking
+anyway.
+
+Curiosity's implementation, inherited from the Mars Exploration Rovers,
+compares pairs of stereo images taken with the 45-degree field-of-view
+navigation cameras before and after a relatively short drive step, typically
+one metre apart. Terrain features are discovered and tracked autonomously,
+and the resulting motion vectors are processed to yield a six-degree-of-freedom
+pose update. Internal sanity checks are applied, and only if enough features
+are found and all checks pass is the position part of the update incorporated
+back into the vehicle's position estimate.
+
+Curiosity's flight software uses VO for position but takes attitude from the\cite{biesiadecki2007}
+IMU\idx{inertial measurement unit}, on the grounds that the IMU attitude solution had performed well over
+the mission's first seven years.
+
+\subsection{Wheel odometry, and why it is not enough}
+
+Wheel odometry integrates the rotations of the driven wheels to produce a
+distance travelled. It is cheap, it is always available, and on a firm surface
+it is accurate.
+
+On regolith it is not, because the wheels slip\idx{slip}. The published Curiosity
+mission statistics make the size of the problem plain: average rover slip of\cite{mittlefehldt2025}
+6.24 percent, average wheel slip of 8.44 percent, a per-sol maximum average of
+16.69 percent, and a worst single value of 98.70 percent on sol 2087.
+
+A 6.24 percent average sounds tolerable and is not. Over a 100-metre traverse,
+a 6 percent average error is six metres of unknown position --- and the error
+is not random but biased by the terrain, which is exactly the terrain the
+planner was trying to avoid.
+
+\section{The two slip definitions, and why the distinction matters}
+
+Curiosity computes two distinct slip measures, and the definitions are worth
+reproducing because they answer different questions.
+
+\emph{Wheel slip fraction} is the sum of the linear distances of all
+VO-corrected wheel positions from their idealised, no-slip positions, divided
+by the summed wheel path lengths driven since the previous VO initialisation
+or update. This definition is valid for all basic motions, including turns in
+place.
+
+\emph{Rover slip fraction} is the Euclidean distance between the initial
+(no-slip) and the VO-corrected positions of the rover origin --- located at
+the rover's turning centre, between the middle wheels --- divided by the
+idealised no-slip path length the origin has travelled since the previous VO
+initialisation.
+
+The difference between the two is the interesting part. Wheel slip measures
+how badly each wheel is failing to grip. Rover slip measures how badly the
+\emph{vehicle} is failing to go where its wheels say it is going. A rover
+can have low wheel slip and high rover slip if the wheels are all slipping in
+the same direction, which is exactly what happens when a rover drives
+sideways into a slope.
+
+\begin{deeper}{Why VO is a design requirement and not a refinement}
+It is tempting to treat visual odometry\idx{visual odometry} as an accuracy improvement layered on
+top of a navigation system that would work without it. That is the wrong way
+round.
+
+Consider the failure mode. A rover drives a traverse toward a waypoint on a
+slope it cannot quite climb. It makes no progress, or worse, it slides
+sideways. Its wheel encoder\idx{encoder}s report that the wheels turned. If the planner
+believes the encoders, the rover believes it is climbing, and it will try
+harder, in the wrong direction, until it is off the slope entirely or the
+drive motors are at their thermal limit.
+
+With VO in the loop, the rover detects that it is not going where it thinks it
+is going, and it can do something about it: refuse the arc, back off, and
+re-plan. That is not an accuracy refinement. It is the difference between a
+rover that gets stuck occasionally and a rover that gets stuck permanently.
+
+This is why the MER architecture in Chapter~\ref{ch:global} makes local
+planning a function of the \emph{terrain model}, which itself comes from
+stereo imagery, rather than of the wheel encoders.
+\end{deeper}
+
+\section{Fusing the sensors}
+
+Because no single sensor is adequate, the practical design fuses several.
+
+\subsection{The IMU}
+
+An inertial measurement unit provides angular rate and specific force at high
+rate --- typically 100 to 1000 Hz --- which is far above any camera. Its
+problem is drift\idx{drift}: the attitude estimate integrates rate error, and the
+position estimate double-integrates acceleration error, so the error grows
+quadratically with time.
+
+The IMU is therefore used for the high-rate, short-horizon part of the state,
+and corrected against slower, better-anchored measurements.
+
+\subsection{Wheel encoders}
+
+Encoders are exact measurements of wheel rotation and therefore of the
+\emph{intended} motion. Combined with a wheel-radius model they give a
+kinematic estimate of position that is unaffected by attitude error but
+affected by slip.
+
+\subsection{The camera}
+
+VO provides the correction that neither of the other two can: an independent
+measurement of how far the vehicle actually moved, obtained from the
+environment rather than from the vehicle.
+
+A practical filter combines them by treating the IMU as the high-rate
+predictor and the wheel encoders and VO as two lower-rate corrections of
+different character. Because the two corrections fail differently --- the
+encoders fail under slip, VO fails when features are lost --- a filter that
+uses both is more robust than either alone, and the filter's job is partly to
+detect which one has stopped being trustworthy.
+
+\subsection{The clock}
+
+Sensors do not merely need to be fused; they need to be aligned in time. The
+tolerance differs by pairing and is worth stating precisely, because it
+determines the hardware.
+
+\begin{itemize}
+\item \textbf{IMU to wheel encoder:} these sit in one fast control loop at
+100 to 200 Hz and need one shared monotonic clock. No network time protocol
+is required.
+\item \textbf{Camera to IMU:} a tolerance of about 1 millisecond is
+adequate, because 1\,ms at 1\,rad/s corresponds to 0.06 degrees of heading
+error. This is achievable using the driver's \emph{capture} timestamp --- the
+time the shutter fired --- rather than the time the frame reached user space,
+which is jittered by the pipeline.
+\item \textbf{Left camera to right camera:} this one needs sub-millisecond
+accuracy, and is the tightest constraint in the system. It is achieved either
+inside the camera device, where both sensors are triggered from a common
+clock, or by hardware trigger lines driven from the host.
+\end{itemize}
+
+The distinction matters because it decides the interface. A stereo pair that
+is synchronised in software across a USB bus has milliseconds of jitter
+between the two frames, and milliseconds of jitter in a stereo baseline of
+tens of millimetres is a depth error of tens of millimetres at close range
+--- which is precisely the range at which obstacle assessment is needed.
+
+\section{Slip as a signal, not just an error}
+
+There is one final idea in this chapter that deserves its own emphasis,
+because it changes what the software should do.
+
+Slip is usually treated as an error to be corrected: the encoders say the
+rover went here, VO says it went there, and the filter picks a compromise.
+But slip is also \emph{information about the terrain}. A high slip
+fraction on a flat surface means the regolith there is soft --- exactly the
+fifth-percentile patch discussed in Chapter~\ref{ch:terrain} --- and a
+patch that soft is a patch where the rover may not be able to proceed.
+
+A navigation system that treats slip only as odometry error throws away the
+most useful signal it has about the ground it is on. A system that uses slip
+as a terrain-cost observation can do something better than correct its
+odometry: it can refuse to continue into soft ground, and it can re-weight
+the route that got it there.
+
+\begin{keytakeaways}
+\item There is no absolute frame on the Moon. Position comes from
+terrain-relative\idx{terrain-relative navigation} fixes (absolute but sparse and illumination-limited),
+visual odometry (relative but continuous), and wheel encoders (relative,
+cheap, and wrong under slip).
+\item Curiosity's slip statistics --- 6.24 percent average rover slip, 16.69
+percent average of per-sol maxima, 98.70 percent worst case --- mean that
+wheel odometry\idx{wheel odometry} alone misplaces the rover by metres over a hundred-metre
+traverse.
+\item Wheel slip and rover slip are different quantities. Low wheel slip
+with high rover slip means the wheels are all slipping the same way, which is
+what happens when a rover drives sideways into a slope.
+\item Visual odometry is a \emph{design requirement}, not a refinement: it
+is what lets a rover notice that it is not going where it thinks it is going.
+\item Time-alignment requirements differ by pairing: 1\,ms for camera to
+IMU, sub-millisecond for the stereo pair, one shared clock for IMU and
+encoders. The stereo constraint is the one that dictates hardware.
+\item Slip is not only an error to correct. It is a measurement of the
+terrain's strength, and a navigation system that reads it as such can refuse
+soft ground.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"GPS is the problem."} There is no GNSS at the Moon because
+there is no receiver network in orbit. That is a different problem from
+having a bad receiver, and it cannot be fixed with a better antenna.
+\item \textbf{"Visual odometry drifts and so is unreliable."} It does drift,
+and it is still the most trusted position source aboard because it is the only
+one that measures the environment rather than the vehicle's own state.
+\item \textbf{"Slip can be calibrated out."} Slip depends on the soil, and
+the soil varies over the fifth-percentile patch described in
+Chapter~\ref{ch:terrain}. It can be bounded, not calibrated.
+\item \textbf{"A better IMU solves the problem.} A better IMU reduces
+drift rate; it does not provide the absolute correction that keeps a rover
+from driving away from its map.
+\end{commonmyths}\cite{biesiadecki2007}

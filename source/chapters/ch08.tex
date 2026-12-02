@@ -1,0 +1,279 @@
+% =====================================================================
+%  Chapter 6
+% =====================================================================
+\chapter{The Global Planner}
+\label{ch:global}
+
+A global planner answers one question: given where the rover is, where it
+wants to be, and what it knows about the terrain between them, what route
+should it take? This chapter develops the algorithmic options, and then
+describes in detail the system that has actually flown --- the Mars
+Exploration Rover navigation architecture --- because that system is the
+clearest public account of how a planetary rover does this in practice.
+
+\section{The problem, stated precisely}
+
+Let the rover's pose be $\mathbf{x} \in \mathbb{R}^2$ (planar position; the
+vertical is handled by the local planner and the suspension). Let the goal be
+$\mathbf{x}_g$. Let the terrain be a cost function $c(\mathbf{x})$ over the
+plane, positive and finite everywhere the rover might go, and infinite where
+it cannot.
+
+The planner seeks a path $\gamma$ from $\mathbf{x}$ to $\mathbf{x}_g$
+minimising
+
+\begin{equation}
+J(\gamma) = \int_\gamma c(\mathbf{x}) \, \mathrm{d}s,
+\label{eq:pathcost}
+\end{equation}
+
+where $\mathrm{d}s$ is arc length along the path.
+
+Everything else in this chapter is a way of computing $\gamma$ efficiently,
+and everything in Chapter~\ref{ch:energy} is an argument about what $c$
+should be. Those are the two decisions that matter; the algorithm is a means.
+
+\section{Graph search and the A* family}
+
+If the terrain is discretised into a grid, the problem becomes a shortest-path
+problem on a graph whose edge weights are the terrain costs. A*\idx{A* search} solves it
+with a heuristic $h$ admissible --- that is, never overestimating the true
+remaining cost --- and returns an optimal path when one exists.
+
+The classical result is that A* with an admissible heuristic is optimal and
+efficient, and the entire literature on the subject is about how to choose
+$c$, how to choose $h$, and how to deal with the fact that on a real rover
+the map changes under the robot.
+
+\subsection{Why D* and not A*}
+
+The problem with A* on a rover is not the algorithm, it is the assumption. A*
+plans against a fixed map. A rover's map is not fixed: the terrain ahead is
+revealed as the rover approaches it, and the rover's own estimate of where
+the terrain is changes as its pose estimate improves.
+
+Replanning from scratch on every observation is wasteful. D*\idx{D* Lite} addresses this
+by maintaining a search tree over the grid and repairing it incrementally
+when new information arrives, so that only the part of the tree affected by
+the change is recomputed. D* Lite is a lighter variant that handles the
+directed-edge case that a rover's cost map\idx{cost map} genuinely has --- because moving
+up a slope is not the same cost as moving down it.
+
+\subsection{Field D*, and what it was actually used for}
+
+The MER rovers flew Field D*\idx{Field D*}, developed and configured for the mission by\cite{carsten2007}
+Anthony Stentz and David Ferguson of Carnegie Mellon University and
+integrated into the flight software by Joseph Carsten and Arturo Rankin of
+NASA's Jet Propulsion Laboratory.
+
+The JPL description of the revised AutoNav software is worth quoting,
+because it explains the design rationale in the engineers' own terms.
+
+The earlier version of AutoNav included GESTALT\idx{GESTALT} --- \emph{Grid-based
+Estimation of Surface Traversability Applied to Local Terrain} --- a
+navigation program that generates local terrain models from stereoscopic
+image pairs captured by the onboard rover cameras, uses this information to
+evaluate candidate arcs that extend across the terrain from the current rover
+location, ranks the arcs with respect to hazard avoidance, minimisation of
+steering time, and the direction towards the goal, and combines the rankings
+in a weighted vote to select an arc along which the rover is then driven.
+
+The failure mode of that design was specific and instructive. GESTALT works
+well in navigating around small isolated obstacles. It tends to fail when the
+goal is on the other side of a large obstacle, or of multiple closely spaced
+small obstacles. When that occurs, the goal-seeking votes and the hazard
+avoidance votes conflict severely: the hazard avoidance votes will not allow
+the rover to drive through the unsafe area, and the waypoint\idx{waypoint} votes will not
+allow enough deviation from the straight-line path for the rover to get around
+the hazard. The rover becomes stuck and is unable to reach the goal.
+
+The revised version of AutoNav solves this by using Field D* to evaluate the\cite{stentz2006}
+cost of travelling from the end of each GESTALT arc to the goal. In the
+voting process, Field D* arc votes supplant the GESTALT goal-seeking arc
+votes. Hazard avoidance, steering bias and Field D* votes are then merged,
+and the rover is driven a preset distance along the arc with the highest
+score.
+
+\begin{deeper}{Why this is the right architecture, and what it teaches}
+This design is a template, and it is worth understanding why it works rather
+than merely noting that it did.
+
+The problem being solved is a \emph{conflict between two planning horizons}.
+The local planner sees the ground immediately ahead and knows about the small
+obstacles; the global planner knows about the route and knows about the large
+ones. Neither alone can resolve the conflict: the local planner cannot see
+around a large obstacle, and the global planner does not know about the small
+ones.
+
+The resolution is not to give one planner both scales. It is to give each
+planner its own scale and then \emph{combine their votes} at the point of
+decision, with the local planner holding a veto. Hazard avoidance can refuse
+an arc; the global planner cannot force the rover through a hazardous one. In
+the MER system this is expressed as a weighted vote in which the
+hazard-avoidance term can override the goal-seeking term.
+
+That asymmetry is the design principle worth carrying to a lunar rover, and it
+is the reason Chapter~\ref{ch:local} treats the local planner's refusal as
+absolute rather than as one more term in a score.
+
+The second lesson is about failure modes. The old system failed because the
+goal-seeking and hazard-avoidance components had \emph{incompatible
+representations} --- one planned to a waypoint, the other planned over
+arcs --- and conflict was resolved by a vote that neither side could win
+outright. A design in which the components agree on what they are planning
+(a route in the cost map) cannot produce that particular deadlock.
+
+The third lesson is about what was changed rather than added. Field D*
+supplanted the goal-seeking votes; it did not become a fifth voter alongside
+them. Replacing a component is often safer than adding one.
+\end{deeper}
+
+\section{Sampling-based planners and their role}
+
+The grid-based approach has an obvious weakness: the cost map must be
+discretised, and the resolution sets the size of the smallest obstacle the
+planner can reason about. Sampling-based planners --- Probabilistic
+Roadmaps, Rapidly-exploring Random Trees, and their kin --- avoid this by
+sampling configurations directly and are therefore well suited to
+high-dimensional spaces such as a rover with a suspension and a non-circular
+footprint.
+
+They are used in planetary rovers, and notably in the ExoMars Rover
+trajectory-planning work, which uses a state-lattice formulation to enforce
+kinematic constraints and to construct a continuous trajectory that
+simultaneously respects the vehicle's footprint on the terrain.
+
+For a lunar prototype, the honest assessment is that a grid-based planner over
+a locally-generated elevation map is the right first choice. It is simple,
+it is fast, it produces paths that can be inspected, and --- most importantly
+--- it produces paths whose cost can be computed and audited cell by cell. The
+sample-based planners are the right choice when the configuration space
+includes something the cost map does not represent, which for a prototype is
+not yet the case.
+
+\section{What the global planner needs to know}
+
+For a global planner to be useful on the Moon it needs three things, and
+their availability is what constrains the whole design.
+
+\subsection{A map}
+
+The map can come from three sources, with very different properties.
+
+An \textbf{orbital elevation model} gives absolute, global coverage at a
+resolution of tens to hundreds of metres per pixel --- the Lunar Orbiter
+Laser Altimeter products and their derivatives provide this. It has the
+resolution to show craters of kilometres across and nothing smaller. It is
+the right input for a regional route.
+
+A \textbf{downward-looking image} from a spacecraft in orbit gives a
+higher resolution, down to tens of centimetres in the best cases. It is
+almost always a single strip, and it is almost always taken under
+illumination that differs from the illumination the rover will experience.
+
+A \textbf{map built by the rover itself}, from its own stereo images as it
+drives, is the highest resolution and the most relevant, because it is
+measured in the rover's own frame and under the rover's own illumination.
+It is also the most limited in extent, and it accumulates the pose error
+discussed in Chapter~\ref{ch:state}.
+
+A practical system uses the orbital product to plan regionally and the
+rover's own map to plan locally, and it is explicit about the seam between
+them.
+
+\subsection{The cost function}
+
+This is the subject of Chapters~\ref{ch:costmap} and~\ref{ch:energy}, and it
+is where most of the difficulty lives.
+
+\subsection{The uncertainty}
+
+A planner that does not represent uncertainty will happily produce a confident
+route through terrain it has not measured. The MER system handled this by
+construction: the global planner was fed arcs whose traversability\idx{traversability} had been
+evaluated from stereo imagery, and the region beyond the imagery was
+effectively infinite cost because no hazard assessment was available for it.
+
+This is the right default and it should be stated as a rule: \textbf{unmeasured
+terrain is not flat terrain, it is forbidden terrain}, and it is far better to
+stop and look than to plan through a region whose properties were never
+measured.
+
+\section{What the planner returns}
+
+A global planner's output for a rover is not a path in the geometric sense.
+It is a sequence of \emph{waypoints} --- positions and headings --- that the
+local planner will be asked to reach, and it must be expressed in a form the
+local planner can execute.
+
+The MER system expresses it as votes, which is unusual and instructive. The
+goal-seeking behaviour is a direction; the local behaviour is an arc; the
+combined vote selects a direction to drive in. This is closer to a
+behavioural formulation than to the classical path-following formulation,
+and it has the practical advantage that the two behaviours can disagree
+without either being structurally unable to proceed.
+
+For a prototype, a simpler contract works well and is easier to test: the
+global planner returns a waypoint list with a cost, and the local planner
+either makes progress toward the next waypoint or reports that it cannot, in
+which case the global planner is re-run with that region marked as
+prohibitive.
+
+\section{Testing a planner without a rover}
+
+A global planner is the easiest part of this system to test, and it should be
+tested exhaustively before it is ever connected to hardware.
+
+Three properties matter and each has a standard test.
+
+\textbf{Optimality.} On a small problem where the optimum is known, the
+planner must find it. A grid search can be compared exhaustively against a
+brute-force solution on grids of a few hundred cells.
+
+\textbf{Completeness.} If a path exists, the planner must find it. This is
+tested by generating random cost maps, running an exhaustive search for
+existence, and confirming the planner agrees.
+
+\textbf{Robustness.} The planner must fail safely. It must never return a
+path through a cell marked as prohibited, and it must report failure rather
+than return a truncated path when no route exists. Both properties are
+testable as assertions over many random cost maps, and both are the kind of
+bug that is trivially caught by unit test and catastrophic in the field.
+
+\begin{keytakeaways}
+\item The global planner minimises the integral of terrain cost along a path.
+Everything else --- the algorithm, the cost function, the map --- is
+subordinate to those two choices.
+\item A* is optimal with an admissible heuristic but assumes a fixed map.
+D* and D* Lite repair the search tree incrementally, which is what a rover
+needs, because the map it plans over is being revised as it drives.
+\item The MER AutoNav architecture is the clearest public description of a
+working planetary navigation system: GESTALT generates candidate arcs from
+stereo terrain models, Field D* evaluates the cost to the goal from each
+arc, and hazard avoidance, steering bias and goal votes are merged.
+\item The local planner's hazard-avoidance vote must be able to veto the
+global planner's goal vote. The failure of the original MER design was a
+deadlock between two components with incompatible representations, and
+merely adding a vote would not have fixed it.
+\item Unmeasured terrain must be treated as forbidden, not as flat.
+\item A planner should be tested exhaustively against brute force before it
+is connected to any hardware, and its failure mode must be refusal rather
+than truncation.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A* is enough for a rover."} A* is enough if the map is
+right. On a rover the map is a live hypothesis about the terrain, and
+incremental repair is worth more than the marginal optimality.
+\item \textbf{"Global planning is the expensive part."} For a rover it
+usually is not. A global plan over a kilometre-scale cost map is cheap; the
+expensive part is the local decision at 10\,Hz with a live image.
+\item \textbf{"If the global planner cannot find a path, the rover should
+try anyway."} No. A planner that cannot find a path has found a fact about
+the terrain, and the correct response is to stop and re-observe, not to
+proceed.
+\item \textbf{"Sample-based planners are more robust because they are
+randomised."} Randomisation makes them good at finding narrow passages and
+bad at guaranteeing anything. Safety comes from the cost map, not from the
+search method.
+\end{commonmyths}\cite{carsten2007}

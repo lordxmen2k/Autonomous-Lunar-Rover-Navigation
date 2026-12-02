@@ -1,0 +1,213 @@
+% =====================================================================
+%  Chapter 18
+% =====================================================================
+\chapter{The Parts List}
+\label{ch:bom}
+
+This chapter is the parts list. It is written to be ordered from, with the
+prices verified on the date stated, and with the reasoning for the selections
+given rather than left implicit.
+
+\section{How to read a price}
+
+Every price in this chapter was checked against a live distributor listing
+and, where the price had moved recently, against dated news. That matters
+more than it sounds: in 2026 the Jetson\idx{Jetson} Orin Nano\idx{Jetson Orin Nano} Super Developer Kit rose
+from \$249 to \$399, and NVIDIA's own product page continued to advertise
+the old figure. A builder who prices a rover from manufacturer pages will
+be out by a factor of nearly two on its single most expensive component.
+
+Prices are given in US dollars, exclude shipping, duty and local taxes, and
+were checked in the month of writing. Verify before ordering.
+
+\section{The three builds}
+
+The design admits three builds, and the choice between them is a choice
+about what is being demonstrated.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The three build tiers. The low tier demonstrates the navigation
+stack; the mid tier is the recommended build; the high tier is a research
+platform rather than a rover.}
+\label{tab:tiers}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Item} & \textbf{Low} & \textbf{Mid} & \textbf{High} \\
+\midrule
+\rowcolor{panel}Compute & Pi 5 8\,GB \$175 Orin Nano Super \$399 & Orin NX 16\,GB \$999 \\
+AI accelerator & AI HAT+ 13T \$70 & --- & --- \\
+\rowcolor{panel}Cameras & 2$\times$OV9281-160 \$60 OAK-D Pro \$429 & 2$\times$Blackfly S \$742 \\
+\rowcolor{panel}IMU & BNO055 \$29.95 BNO085 \$29.50 & 2$\times$ICM-42688-P \$68 \\
+\rowcolor{panel}Motors & 4$\times$JGA25-370 \$31 4$\times$Pololu \#4693 \$244 & 4$\times$ODrive Pro \$1,272 \\
+\rowcolor{panel}Wheels & 4 \$32--160 4 \$32--160 & 8$\times$A123 LFP + 4S BMS \$85 \\
+\rowcolor{panel}Cells & 6$\times$30Q \$30 6$\times$30Q + 2S3P \$30 & 20$\times$20W + 4S MPPT \$130 \\
+\rowcolor{panel}Solar & 10\,W \$50 CN3791$\times$2 + panels \$120 & --- \\
+\rowcolor{panel}Charging & bq24074 \$27 --- & --- \\
+\rowcolor{panel}Chassis & PETG + fasteners \$50 20$\times$20 profile + brackets \$55 & machined 6061 \$250 \\
+\rowcolor{panel}Misc & \$80 regs, connectors, RC \$90 & \$200 \\
+\midrule
+\rowcolor{panel}
+\textbf{Total} & \textbf{\$640--940} & \textbf{\$1,450--2,100} & \textbf{\$2,500--4,200} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mid tier is the recommended build, and the reason is specific: the OAK-D\idx{Luxonis OAK-D}
+Pro is the only option in the table that solves the stereo synchronisation
+problem internally, and the Pololu\idx{Pololu} \#4693 is the only motor with a published
+datasheet, a reasonable stall torque and a confirmed 6\,mm shaft.
+
+\section{Compute and cameras}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Compute and imaging. Prices checked in the month of writing.}
+\label{tab:bomcompute}
+\begin{tabular}{llllr}
+\toprule
+\textbf{Part} & \textbf{Manufacturer} & \textbf{Specification} &
+\textbf{Notes} & \textbf{Price} \\
+\midrule
+Jetson Orin Nano Super Dev Kit & NVIDIA & 67 INT8 TOPS, 8\,GB, 7--25\,W & 945-13766-0000-000; \$479 at one-unit Arrow & \$399 \\
+Raspberry Pi 5 8\,GB & Raspberry Pi & 4.8\,W idle, 11.6\,W peak & Mouser SC1432; budget compute & \$175 \\
+Raspberry Pi AI HAT+ & Raspberry Pi / Hailo & 13 INT8 TOPS, 2--4\,W & Inference only; does not do VO & \$70 \\
+OAK-D Pro & Luxonis & IMX378 RGB + OV9282 global, 2.5--3\,W & On-board depth pipeline, USB3 & \$429 \\
+OAK-D S2 & Luxonis & Stereo to 255\,fps & Same sensors, faster stereo & \$329 \\
+OAK-D Lite & Luxonis & IMX214 + OV7215 & No IMU & \$269 \\
+OV9281-160 & Waveshare & Global, 1\,MP, 1280$\times$800, 1.2\,W & Cheap global-shutter CSI stereo & \$29.99 \\
+OV9281 & DFRobot & Global, 1\,MP & Alternative cheap global CSI & \$25.90 \\
+Blackfly S BFS-U3-16S2C-CS & FLIR & Global IMX273, 1440$\times$1080 at 226\,fps & External trigger for stereo sync & \$371 \\
+Pi Camera Module 3 & Raspberry Pi & Rolling IMX708, 11.9\,MP & Situational awareness ONLY & \$25 \\
+Pi Global Shutter Camera & Raspberry Pi & Global IMX296, 1.58\,MP & Price unconfirmed; notify-me & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{State estimation and motion}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{State estimation and motion hardware.}
+\label{tab:bommotion}
+\begin{tabular}{llllr}
+\toprule
+\textbf{Part} & \textbf{Manufacturer} & \textbf{Specification} &
+\textbf{Notes} & \textbf{Price} \\
+\midrule
+BNO085 & Bosch / TDK & 9-axis, on-board fusion & Use SPI, not I$^2$C & \$29.50 \\
+BNO055 & Bosch / TDK & 9-axis & Older firmware & \$29.95 \\
+ICM-42688-P & TDK & 2.8\,mdps/$\sqrt{\mathrm{Hz}}$ gyro noise & Bare part: 16-week DigiKey lead & \$5.40 \\
+BMI270 breakout & SparkFun & 6-axis IMU & Serviceable alternative & \$17.58 \\
+Pololu \#4693 & Pololu & 50:1, 24\,V, 200\,RPM, 2.26\,N$\cdot$m stall, 64 CPR & 3200 counts at output & \$60.95 \\
+Pololu \#2828 & Pololu & 150:1, 12\,V, 4.8\,N$\cdot$m stall, 9600 CPR & For climbing & \$60.95 \\
+JGA25-370 + encoder & Generic & 170\,RPM, 12\,V & Cheap; no real datasheet & \$3.71--7.85 \\
+ODrive Pro (ODv44) & ODrive & 12--56\,V, 70\,A continuous & One per wheel: \$229 each & \$229 \\
+SpeedyBee BLS 60A 4-in-1 & SpeedyBee & BLHeli\_S, DShot, current sense & 54 percent US import duty & \$46.99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Power}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Power components. Note that every verified low-cost solar charger
+is single-cell.}
+\label{tab:bompower}
+\begin{tabular}{llllr}
+\toprule
+\textbf{Part} & \textbf{Manufacturer} & \textbf{Specification} &
+\textbf{Notes} & \textbf{Price} \\
+\midrule
+30Q & Samsung & 2950\,mAh, 15\,A continuous & Workhorse Li-ion & \$4.99 \\
+P28A & Molicel & 21700, high current & Higher rate & \$7.99 \\
+ANR26650M1B & A123 & LiFePO$_4$, 2600\,mAh, 70\,A & UNPROTECTED; needs BMS & EUR 8.49 \\
+ER14505 & --- & Li-SOCl$_2$ & 50\,mA limit: sensors only & \$2.95 \\
+bq24074 & TI & 1S solar charger, near-MPPT & Single cell only & \$14.95 \\
+bq25185 & TI & 1S with 5\,V boost & Single cell only & \$14.95 \\
+CN3791 & generic & True MPPT & Single cell only & \$8.95 \\
+6\,V 2\,W panel & Adafruit & Small panel & & \$20.95 \\
+5\,V 10\,W panel & Adafruit & Mid panel & & \$64.95 \\
+10--20\,W 12\,V kit & generic & Larger array & & \$46--60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Structure and consumables}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Structure and consumables. Prices for filament are per kilogram and
+for plate are per sheet as listed.}
+\label{tab:bomstruct}
+\begin{tabular}{llllr}
+\toprule
+\textbf{Item} & \textbf{Source} & \textbf{Specification} & \textbf{Notes} & \textbf{Price} \\
+\midrule
+HFS5-2020 profile & Misumi & 20$\times$20\,mm aluminium extrusion & Frame stock, per metre & EUR 4.70 \\
+6061-T6 sheet & online & 0.04 inch, 1$\times$2\,ft & Chassis pan & \$10.52 \\
+Tread plate & online & 0.25 inch, 1$\times$1\,ft & Buy 4$\times$8 locally & \$106.43 \\
+PETG filament & online & & Structure and brackets & EUR 16/kg \\
+Nylon filament & online & & Hubs, gears, high load & EUR 18/kg \\
+PLA filament & online & & Mock-ups only & EUR 16/kg \\
+M3 fasteners & online & & Count generously & \$15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The unconfirmed list}
+
+A parts list that hides its uncertainties is worse than useless, because the
+uncertainty is discovered at the bench rather than at the desk. The items
+whose price or availability could not be confirmed at the time of writing
+are therefore listed explicitly.
+
+\begin{itemize}
+\item Raspberry Pi Global Shutter Camera \textemdash{} some retailers show only a
+notify-me page.
+\item Jetson Orin NX 16\,GB \textemdash{} retail pricing unconfirmed at one unit.
+\item 6\,mm-bore 80\,mm polyurethane wheels \textemdash{} the McMaster line was
+confirmed but the specific price was not.
+\item Pololu micro-motor with encoder \textemdash{} not priced.
+\item AliExpress prices are listing snapshots only and change without
+notice.
+\item Landed cost exceeds list price once duty and shipping are included.
+\end{itemize}
+
+\begin{keytakeaways}
+\item The recommended build is the mid tier at \$1,450 to \$2,100. The low
+tier at \$640 to \$940 demonstrates the navigation stack and nothing more;
+the high tier at \$2,500 to \$4,200 is a research platform.
+\item Prices must be verified at a live distributor. NVIDIA's own page
+carried \$249 for a product that had risen to \$399.
+\item The OAK-D Pro is the only mid-tier choice that solves stereo
+synchronisation internally, and the Pololu \#4693 is the only motor with a
+published datasheet, adequate stall torque and a confirmed 6\,mm shaft.
+\item Never substitute the Pi Camera Module 3 for a stereo sensor. It is
+rolling-shutter, and the resulting depth error will look like a calibration
+fault.
+\item Every verified low-cost solar charger is single-cell, so a multi-cell
+pack needs a real BMS with balancing. That is the hidden cost in a solar
+rover.
+\item The uncertainties are listed explicitly, because a parts list that
+hides them transfers the discovery to the bench.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The manufacturer lists the price."} Sometimes the
+manufacturer lists last year's price.
+\item \textbf{"The cheapest camera will do."} The cheap camera is
+usually rolling-shutter, and rolling shutter is the defect that destroys a
+stereo rig.
+\item \textbf{"Buy the motors later."} The motor shaft diameter determines
+the wheel bore, and buying the wheels first is how a build ends with parts
+that do not fit.
+\item \textbf{"The parts list is the budget."} The budget also needs
+tools, a test bed of simulant\idx{regolith simulant}, a battery\idx{battery} charger, and the time to debug.
+\end{commonmyths}

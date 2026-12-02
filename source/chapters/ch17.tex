@@ -1,0 +1,217 @@
+% =====================================================================
+%  Chapter 17
+% =====================================================================
+\chapter{Power and Heat}
+\label{ch:power}
+\label{ch:thermal}
+
+Power and thermal\idx{thermal design} are usually discussed together on a planetary rover, because
+they are the same problem viewed from two ends: the energy you have, and the
+heat you must get rid of. On the Moon the thermal problem is the harder of
+the two, because the night lasts fourteen days.
+
+\section{The power budget, properly}
+
+A power budget\idx{power budget} for a rover is a table of draws against a supply, and the
+discipline is that every number in it is measured rather than estimated.
+
+\subsection{Where the power goes}
+
+For the prototype of Chapter~\ref{ch:electronics}, the loads are:
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Prototype power budget. The compute figure is the dominant term
+and the one most sensitive to the choice of computer.}
+\label{tab:power}
+\begin{tabular}{lrrl}
+\toprule
+\textbf{Load} & \textbf{Typical} & \textbf{Peak} & \textbf{Note} \\
+\midrule
+Compute (Orin Nano Super) & 15--20\,W & 25\,W & Dominant term \\
+Cameras (OAK-D Pro) & 2.5--3\,W & 15\,W & 15 W with the IR illuminator \\
+IMU & 0.05\,W & --- & Negligible \\
+Six drive motors & 1--5\,W & 12\,W & Stall current is much higher \\
+Power conversion & 1\,W & 2\,W & Converter efficiency \\
+Compute + USB + radio & --- & --- & Included above \\
+\midrule
+\rowcolor{panel}
+\textbf{Total} & \textbf{20--30\,W} & \textbf{35--40\,W} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The peak figure matters as much as the typical one, because it determines
+the battery's maximum discharge current and therefore the cell chemistry and
+the BMS. A rover that averages 25\,W and peaks at 40\,W is a 25\,W rover
+with a 40\,W transient.
+
+\subsection{Matching the supply}
+
+Chapter~\ref{ch:electronics} computed the solar side: a 20\,W panel at four
+peak-sun hours and 0.7 efficiency yields about 56\,Wh per day, against a
+demand of 160 to 240\,Wh. The gap is large and it is not closable by
+better panels at a reasonable size.
+
+The three ways to close it, in order of preference:
+
+\begin{enumerate}
+\item \textbf{Reduce the load.} The compute is 15 to 20\,W of a
+20 to 30\,W budget. A Raspberry Pi 5 at 11.6\,W peak replaces it, and
+costs \$175 instead of \$399. This is the highest-leverage change in the
+entire design.
+\item \textbf{Accept a shorter working day.} A rover that operates for
+four hours of the eight-hour day, in the morning, is more useful than one
+that operates for eight and runs out of power.
+\item \textbf{Increase the array.} A 60\,W panel is \$150 to \$250 and
+needs a proper MPPT charge controller, which is a real cost.
+\end{enumerate}
+
+\subsection{The duty cycle}
+
+The right way to design the power system is to specify the duty cycle\idx{duty cycle} first:
+how long does the rover need to drive, and how long must it be able to
+survive without driving?
+
+A realistic answer for a demonstration is \textbf{two hours of driving per
+day}, with the rest of the time spent on science, on communication, and
+idle. At a 25\,W average load over two hours, the driving consumes 50\,Wh,
+and the remaining 12 hours at a 15\,W idle consume 180\,Wh. The total is
+230\,Wh against 56\,Wh of solar input.
+
+Which means the rover must be \textbf{solar-charged and battery-supported
+over several days}, or it must run on the wall. For a prototype on Earth,
+the honest answer is that it runs on the wall or on a bench supply, and the
+solar system is exercised but not relied upon. For a lunar design, this is
+the central constraint on everything else.
+
+\section{Heat}
+
+\subsection{Why heat is harder than power}
+
+Every watt the rover consumes becomes heat that must be removed, and the
+Moon makes removal difficult in two ways.
+
+There is no atmosphere to convect heat away, so heat must leave by
+radiation\idx{radiation}, which requires a radiator\idx{radiator} at a temperature above the surroundings.
+The radiator's size follows from its emissivity and its temperature
+difference, and on the Moon the surroundings are very cold --- which helps,
+because a cold sink makes radiation easier.
+
+There is also the night. For fourteen days the radiator has nowhere to dump
+heat into except space at about 3\,K, and the only way to keep the
+electronics above their survival temperature is to \emph{generate} heat, or
+to insulate so well that the stored thermal mass carries the system through.
+
+\subsection{The numbers}
+
+The lunar surface temperature swings enormously with location and with
+season. At the equator the surface temperature ranges from about
+$-170$\degreeC to $+120$\degreeC, and the
+Diviner instrument on the Lunar Reconnaissance Orbiter was built to measure
+it precisely. At the poles, permanently illuminated regions can stay near
+$-230$\degreeC.
+
+Consumer electronics are rated from 0 to about $70\,^{\circ}\mathrm{C}$. A rover
+must therefore do three things:
+
+\begin{enumerate}
+\item \textbf{Stay in the operating range in the day.} In direct sunlight
+the chassis may be near $+50\,^{\circ}\mathrm{C}$ with the sun on it, and the
+electronics need to be shaded, thermally isolated from the chassis, or
+actively cooled.
+\item \textbf{Stay above the survival range at night.} This is the harder
+requirement, and it is a requirement on the \emph{stored heat} in the
+structure.
+\item \textbf{Reject the heat generated by its own electronics.}
+\end{enumerate}
+
+\subsection{The thermal design}
+
+The classic lunar approach is \textbf{passive survival}: insulate the
+electronics, keep them warm by their own dissipation, and accept that the
+rover hibernates when the battery is exhausted.
+
+Yutu-2 took a different route, combining solar power with a radioisotope
+thermoelectric generator and radioisotope heater\idx{heater} units, with the lander
+operating an active ammonia thermal control system from 11 January to
+3 February 2019. The first lunar night bottomed out at about\cite{zhang2020change}
+$-190$\degreeC.
+
+Perseverance, and Curiosity before it, use the MMRTG\idx{MMRTG} not for power
+convenience but for exactly this reason: it is continuous, it is
+independent of the sun, and it keeps the thermal environment benign
+throughout the fourteen-day night.
+
+\subsection{For the Earth prototype}
+
+Almost none of this applies, and a builder should be precise about which
+constraints they are actually honouring.
+
+On Earth, the ambient temperature is stable, the chassis will not reach
+extremes, and no survival heater is needed. The requirements that \emph{do}
+apply are: keep the compute below its thermal limit under sustained load,
+which for the Orin Nano Super means providing airflow or a heat spreader to
+the carrier board; provide a thermal path from the compute to the chassis;
+and keep the camera's internal heat out of the optical path, because a
+warm camera suffers from dark current noise.
+
+A prototype on Earth can therefore be built without any thermal design
+beyond a heat spreader and a fan, and a builder should say so explicitly in
+the documentation, because the claim \emph{"this rover will survive the
+lunar night"} is not supported by anything the prototype demonstrates.
+
+\section{The dust problem, again}
+
+The last connection is dust\idx{dust}, and it is the one that catches people out.
+
+Dust on a radiator \emph{increases} its emittance in some conditions and
+decreases it in others, depending on the dust's optical properties and its
+thickness. The effect NASA documents is that the radiator's heat rejection
+changes, and the system's thermal margin shrinks without any visible sign.
+
+The Apollo 15 Lunar Roving Vehicle's batteries ran 68 to 78\,degrees
+Fahrenheit hot because of dust on the radiators. Surveyor 3, which was
+visited by Apollo 12 so that its contamination could be studied, had about
+25 percent of its camera filter area dust-polluted.
+
+The engineering response is margin: size the radiator so that it meets its
+requirement when partly fouled.
+
+\begin{keytakeaways}
+\item The compute is 15 to 20\,W of a 20 to 30\,W budget, so the single
+highest-leverage power decision is which computer to fit. The Raspberry Pi
+5 at 11.6\,W peak is a serious candidate.
+\item A 20\,W panel produces about 56\,Wh per day against a demand of 160
+to 240\,Wh. The gap is not closable by a modestly larger array; it is
+closable by reducing the load or by accepting a shorter working day.
+\item The lunar night is a thermal problem before it is a power problem.
+The system must carry its stored heat through fourteen days with no sun.
+\item The Moon's surface temperature ranges from about $-170$ to
+$-170$\degreeC to
+$+120$\degreeC at the equator, and consumer electronics are rated
+\item A radioisotope source solves both problems at once --- continuous
+power and a benign thermal environment --- which is why the Mars rovers
+carry one.
+\item Dust changes a radiator's behaviour, so the radiator must be sized for
+a fouled condition rather than a clean one. Apollo 15's rover batteries ran
+hot because of radiator dust.
+\item An Earth prototype can be built with essentially no thermal design
+beyond a heat spreader, and the documentation must say so, because it
+demonstrates nothing about lunar survival.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"Thermal is a problem only on the Moon."} A compute module
+at 25\,W in a sealed chassis will throttle in a warm workshop, and the
+camera will suffer from dark current noise.
+\item \textbf{"A bigger battery solves the lunar night."} A battery solves
+the energy requirement; the night is a heat-rejection requirement, and a
+battery that is too cold to deliver its energy is no use at all.
+\item \textbf{"Dust on a radiator is a minor effect."} It changed the
+thermal design of the Apollo rovers and it is invisible until it is
+significant.
+\item \textbf{"If the rover works on Earth, the thermal design is
+done."} It is not done; it is not exercised. Be explicit about that.
+\end{commonmyths}\cite{zhang2020change}

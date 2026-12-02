@@ -1,0 +1,306 @@
+% =====================================================================
+%  Chapter 15
+% =====================================================================
+\chapter{Motion}
+\label{ch:motion}
+
+The drive system turns a plan into motion. This chapter specifies it, and it
+is where the numbers from the terramechanics of Chapter~\ref{ch:terrain}\cite{wong2010}
+finally become motor\idx{motor} selections.
+
+\section{What the drive has to do}
+
+Four requirements, in order of how often they bind.
+
+\subsection{Hold traction on regolith}
+
+The drive must generate a tractive force sufficient to climb the worst slope
+the route permits, at the soil strength the route actually crosses, with
+margin for the case where the soil is softer than expected.
+
+\subsection{Keep the rover level}
+
+The suspension must keep the body attitude within the bound the stereo
+rectification can absorb, which is a requirement on the drivetrain's
+mechanical compliance and on the controller's speed.
+
+\subsection{Drive accurately}
+
+The rover must be able to hold a commanded heading and a commanded distance,
+because the whole navigation stack assumes that a commanded motion produces
+that motion.
+
+\subsection{Stop when told}
+
+The rover must be able to stop quickly and stay stopped, because every
+safety mechanism in this book ends with the drive being commanded to zero.
+
+\section{Torque, revisited with the right numbers}
+
+Equation~\ref{eq:tauflat} gives the flat-ground torque\idx{torque}:
+
+\begin{equation}
+\tau_{flat} = \frac{C_{rr} m g r}{N},
+\end{equation}
+
+and on a slope of angle $\alpha$ the gravity term contributes
+
+\begin{equation}
+\tau_{slope} = \frac{m g r \sin\alpha}{N},
+\end{equation}
+
+so the total is
+
+\begin{equation}
+\tau = \frac{m g r}{N}\left(C_{rr} + \sin\alpha\right).
+\label{eq:taufull}
+\end{equation}
+
+Table~\ref{tab:torque} evaluates Equation~\ref{eq:taufull} for the prototype
+chassis of Chapter~\ref{ch:chassis}: a 5.5\,kg rover with 240\,mm diameter
+wheels, so $r = 0.12$\,m, on six driven wheels.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Required wheel torque for the prototype chassis, computed from
+Equation~\ref{eq:taufull} with $m = 5.5$\,kg, $r = 0.12$\,m, $N = 6$.
+The regolith column uses $C_{rr} = 0.19$, the value computed in
+Chapter~\ref{ch:terrain} from the Bekker model for average lunar soil. The
+hard-floor column uses the $C_{rr} = 0.05$ typical of a workshop surface, and
+is included to show how badly a bench test understates the requirement.}
+\label{tab:torque}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Surface} & \textbf{$C_{rr}$} & \textbf{Flat} & \textbf{10 deg} &
+\textbf{20 deg} & \textbf{$3\times$ margin, 20 deg} \\
+\midrule
+Hard floor & 0.05 & 0.06 & 0.09 & 0.11 & 0.33 \\
+\rowcolor{panel}
+Regolith, average & 0.19 & 0.18 & 0.21 & 0.24 & 0.71 \\
+Regolith, soft patch & 0.47 & 0.40 & 0.43 & 0.46 & 1.38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All torques are in N$\cdot$m per wheel. The lunar gravity figure of
+1.62\,m/s$^2$ is used.
+
+Three readings of this table matter.
+
+\subsection{The soft patch is the design case}
+
+At a rolling resistance of 0.47 --- the fifth-percentile softness from
+Chapter~\ref{ch:terrain} --- the requirement is 0.46\,N$\cdot$m per wheel
+on a 20 degree slope, and 1.38\,N$\cdot$m with a three-fold margin. This
+is the case the drive system must survive, and it is not the case anybody
+tests on a concrete floor.
+
+\subsection{The slope barely matters}
+
+Compare the flat and 20 degree columns: 0.18 against 0.24\,N$\cdot$m. The
+slope term is small next to the soil term, because the soil term is a
+friction coefficient applied to the full weight while the slope term is
+$\sin\alpha$ applied to the same weight, and $\sin 20^\circ = 0.34$
+against $C_{rr} = 0.19$ with the slope term spread over six wheels while
+the soil term is not.
+
+This is the quantitative form of the qualitative point of
+Chapter~\ref{ch:energy}: on the Moon, \emph{the ground costs more than the
+gradient}, and a drive system designed for slope will disappoint.
+
+\subsection{The bench test understates by a factor of ten}
+
+The hard-floor row is 0.11\,N$\cdot$m where regolith needs 0.46. A rover
+tested in a workshop on the assumption that it will behave similarly on
+simulant will be wrong by a factor of four, and the failure will appear at
+the first slope.
+
+\section{Graded motor selection}
+
+\subsection{The recommendation}
+
+The Pololu \#4693 motor, with a stall torque of 23\,kg$\cdot$cm
+(2.26\,N$\cdot$m), delivers roughly five times the soft-patch requirement
+at a 20 degree slope. That is adequate margin, and it is the motor that the
+parts list in Chapter~\ref{ch:bom} specifies.
+
+The margin is not extravagant, and that is deliberate. A motor with a large
+margin is a motor whose gearbox is oversized, which costs money, costs
+mass, and costs efficiency --- a gearbox ratio higher than necessary wastes
+power in the gears. For a rover that will spend most of its life moving
+slowly over firm ground, the sweet spot is a motor that can handle the soft
+patch with margin and that is otherwise efficient.
+
+\subsection{The drive electronics}
+
+The choice is between a four-in-one speed controller and six single-axis
+boards.
+
+The four-in-one ESC with BLHeli\_S, DShot and current sensing at \$46.99 is
+the value choice for a prototype, and its current-sense output is worth
+having: it provides a direct measurement of the torque each motor is
+developing, which is a proxy for the tractive force and therefore a
+ground-truth measurement of the soil's strength at that point. That
+measurement is exactly what Chapter~\ref{ch:energy} says the navigation
+system should be learning from.
+
+\subsection{Position feedback}
+
+Each motor needs an encoder\idx{encoder}, and the encoder's resolution determines the
+rover's dead-reckoning resolution. The Pololu \#4693 gives 64 counts per
+revolution at the motor, which through a 50:1 gearbox is 3200 counts at the
+output, or about 0.12\,mm of wheel travel per count at a 240\,mm wheel.
+
+That is fine. The dead-reckoning error is not in the encoder but in the
+slip\idx{slip}, and Chapter~\ref{ch:state} established that slip is 6 to 17 percent
+of the path. An encoder a hundred times finer would not change the
+navigation result at all.
+
+\section{Steering}
+
+The prototype needs to turn. Yutu-2 has steering motors on its four corner
+wheels only, with the two middle wheels fixed, and a steering offset --- the
+distance between the steering axis and the wheel --- of 106\,mm, published
+in the same parameter table.
+
+Two approaches are available for a prototype.
+
+\subsection{Differential steering}
+
+Two wheels driven at different speeds turn the rover. It is the simplest
+mechanism and it requires no steering actuators at all, at the cost of
+turning with a large radius and of the wheels scrubbing during the turn.
+
+\subsection{Corner-wheel steering}
+
+Four steering motors, as on Yutu-2, giving a turn radius of roughly half
+the wheelbase and the ability to turn in place.
+
+For a prototype the recommendation is \textbf{differential steering\idx{differential steering} with a
+skid-steer geometry}, for three reasons: it removes four actuators and their
+mountings; it removes a large class of assembly and alignment problems; and
+it is what the rover's odometry model must handle anyway, because a skid
+steer's effective wheel radius changes with the manoeuvre.
+
+The cost is that a skid-steering rover's odometry is noticeably less
+accurate than a steered one, because the wheels are scrubbed rather than
+rolled. This matters on the Moon more than on Earth, because regolith
+already introduces slip on top of scrub.
+
+\section{The wheel-to-ground interface}
+
+\subsection{Grouser geometry, revisited}
+
+The grouser\idx{grouser} converts rotation into shear. Its height $h_g$ sets the depth of
+the shear plane; its pitch angle sets the tendency to bulldoze.
+
+Yutu-2 publishes 24 grousers in two staggered rows on a 0.15\,m wheel radius
+with a grouser height of 0.01\,m --- that is, the grouser height is 3.3
+percent of the wheel radius, and the wheel circumference is divided into 24
+grouser pitches. The prototype's 240\,mm wheel should follow the same
+proportions: about 20 grousers at a height of 8\,mm.
+
+\subsection{Wheel width and the contact patch}
+
+A width of 60\,mm on a 240\,mm diameter wheel is 25 percent, which is a
+reasonable figure. The consequence is in Equation~\ref{eq:bekker}: a wider
+contact patch reduces the sinkage and therefore the rolling resistance.
+
+\subsection{Compliance}
+
+A rigid wheel on regolith transmits the full impact of an obstacle to the
+drivetrain. A compliant wheel --- a pneumatic tyre, or an elastic rim ---
+absorbs the impact and continues to grip.
+
+For a prototype, this is a genuine trade-off. A pneumatic tyre with an
+aluminium rim is the Apollo approach and gives excellent grip, but it needs a
+pump or a sealant and it is heavy. A solid wheel is simpler and lighter, and
+it will skid over a sharp rock edge rather than climbing it.
+
+The recommendation is a solid wheel with a compliant outer layer --- a
+urethane or polyurethane tread bonded to an aluminium hub --- which gives most
+of the compliance at a fraction of the complexity.
+
+\section{Controlling the drive}
+
+\subsection{Position control}
+
+Each wheel runs a velocity loop, closed on its encoder, with the commanded
+velocity coming from the local planner.
+
+The gain structure matters for slip. A stiff velocity loop will demand more
+torque than the soil can provide, and the wheel will slip; a soft loop will
+under-drive. The right behaviour is to command a velocity and let the loop
+saturate at the traction\idx{traction} limit, which the current-sense output of the ESC
+makes observable.
+
+\subsection{Traction control}
+
+The measured tractive force, obtained from the current sense\idx{current sensing}, is a direct
+measurement of the soil's strength at the wheel. A traction-control layer can
+use it:
+
+\begin{itemize}
+\item When the measured tractive force falls below the value required for
+the commanded manoeuvre, reduce the commanded speed rather than spinning the
+wheel.
+\item When it falls below the value required for the \emph{planned}
+manoeuvre, refuse the manoeuvre and report to the planner.
+\item When it is high, the ground is firm, and the cost map can be updated
+to reflect it.
+\end{itemize}
+
+The third point is the interesting one and it is the mechanism by which
+Chapter~\ref{ch:energy}'s claim --- that slip is a measurement of the
+terrain --- becomes operational.
+
+\section{Moving the analysis to the Moon}
+
+Every number in Table~\ref{tab:torque} was computed with $g = 1.62$\,m/s$^2$.
+The comparison to Earth is instructive: the same rover on Earth at
+$C_{rr} = 0.19$ needs about six times the torque for the flat case and about
+three and a half times for the 20 degree slope case.
+
+The consequence is that the drive system is \emph{easier} on the Moon in
+absolute terms and \emph{harder} in relative terms, because the rover's
+weight is no longer helping it grip. On Earth the wheels are pressed into the
+soil by gravity; on the Moon they are pressed in by the vehicle's own weight
+alone, and the regolith's resistance is what it is.
+
+\begin{keytakeaways}
+\item The drive requirement is dominated by soil resistance, not by slope.
+At $C_{rr} = 0.19$, the 20 degree slope case needs only about a third more
+torque than the flat case, because the slope term is spread over six wheels
+and the soil term is not.
+\item The design case is the soft patch, at $C_{rr} = 0.47$: about
+0.46\,N$\cdot$m per wheel, or 1.38\,N$\cdot$m with a three-fold margin.
+\item A workshop test understates the requirement by roughly four times,
+because bench rolling resistance is about 0.05 against 0.19 for regolith.
+\item The Pololu \#4693 provides about five times the soft-patch
+requirement at 20 degrees, which is the right margin: more would waste
+power in the gearbox.
+\item Encoder resolution is not the navigation limit. Slip is, at 6 to 17
+percent of path length.
+\item Yutu-2's published proportions are the reference: 24 grousers in two
+staggered rows, grouser height 3.3 percent of the wheel radius.
+\item ESC current sensing is not just for protection. It is a direct
+measurement of tractive force, and therefore of the soil's strength, and
+that measurement should feed the cost map.
+\item On the Moon the drive is easier in absolute terms and harder in
+relative terms, because gravity no longer presses the wheels into the soil.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A rover needs a lot of torque."} It needs a modest amount
+of torque and a great deal of traction. Those are different problems and the
+traction one is harder.
+\item \textbf{"The drive motors are the weak link."} On the Moon they are
+the easiest part, because gravity assists less and the soil term dominates.
+\item \textbf{"Higher encoder resolution improves navigation."} It
+improves the odometry by a factor that is irrelevant next to the 6 to 17
+percent slip.
+\item \textbf{"Current sensing is only for protection.} It is a traction
+measurement, and it is the cheapest way to learn the terrain's strength
+while driving.
+\end{commonmyths}

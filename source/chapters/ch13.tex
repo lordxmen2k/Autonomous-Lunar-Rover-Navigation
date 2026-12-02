@@ -1,0 +1,292 @@
+% =====================================================================
+%  Chapter 13
+% =====================================================================
+\chapter{Craters}
+\label{ch:craters}
+
+The owner of this project named the crater\idx{crater} as the case that matters: if
+there is a crater on the Moon, the rover should know to avoid it, and it
+should do this on its own. This chapter takes that requirement seriously and
+works through it, because it is where the perception, planning and mechanics
+of this book meet.
+
+\section{Craters are not large rocks}
+
+A rock is a \emph{positive} obstacle: something to climb over. A crater is a
+\emph{negative} obstacle: something to descend into, and to leave again from
+the far side. NASA's rover mobility guidance draws exactly this distinction
+and notes that craters present two distinct challenges --- one where the
+crater is so large that all four wheels are on the crater wall at the same
+time, making it a slope-traversal case, and one where the craters act as
+negative features and one or two wheels at a time must pass through without
+getting stuck.
+
+For a rover, the small-crater case is the dangerous one. A crater a metre
+across is a hole that the front wheel can enter while the middle wheel is
+still on the rim, and the geometry at that moment is a negative obstacle\idx{negative obstacle} with
+one or two wheels committed.
+
+\section{What a crater actually is}
+
+A simple crater in the lunar regolith has a structure worth describing
+precisely, because each feature has a different consequence for a vehicle.
+
+\subsection{The rim}
+
+The rim is raised ejecta\idx{ejecta blanket}, and it is often \emph{steeper} than the surrounding
+plain. For a fresh crater the rim can be a substantial fraction of the crater
+depth. For an old crater, the rim has been battered by subsequent impacts
+and may be gentle --- this was the case at Eagle Crater\idx{Eagle Crater}, where the rim was
+soft, fine-grained and low-slope.
+
+The consequence for a rover is that the rim is where the slope limit is most
+likely to be exceeded, because the rim is the steepest part of the
+structure and the material is loose.
+
+\subsection{The inner wall}
+
+The inner wall slopes down into the crater. In a fresh crater it is a smooth
+slope of the target's material, which may be steeper or smoother than the
+surrounding terrain. In an old crater it is modified by mass wasting, so it
+is a series of small terraces and slumped blocks.
+
+\subsection{The floor}
+
+The floor is covered in impact melt or breccia for a young crater, and in
+laterally slumped material for an old one. The floor of a crater is often
+\emph{finer-grained} than the surrounding plain --- the "pond effect" of
+impact gardening concentrates fine material in a smooth layer.
+
+That is a trap. A crater floor looks like the easiest ground in the
+neighbourhood --- flat, smooth, uniform --- and it is often the softest,
+because it is a concentration of the finest particles with nothing to
+aggregate them.
+
+\subsection{Ejecta}
+
+Beyond the rim lies the ejecta blanket, which is a rough, blocky deposit
+loosely bound to the surface. It is often rougher than the plain and it is
+where blocks from the impact are scattered, so a rover crossing ejecta meets
+more rocks of more varied size than it would on the plain.
+
+\section{Detecting a crater}
+
+Crater detection from imagery is a solved problem at orbital scale and a
+live research problem at rover scale.
+
+\subsection{Orbital detection}
+
+At orbital resolution, craters are detected by their morphology: a circular
+rim, a bright or dark ejecta pattern, and a size consistent with the
+morphology. Modern detectors reach very high accuracy on LROC narrow-angle\cite{aussel2025}
+camera imagery.
+
+The limiting factor is resolution. A crater must be several pixels across to
+be reliably detected, which for LROC narrow-angle imagery at typical
+resolution corresponds to craters of a few hundred metres. Below that,
+detection has to come from the rover's own cameras.
+
+\subsection{Rover-scale detection}
+
+At rover scale the problem is different, and the following approach works
+well.
+
+A crater viewed from a low camera has a characteristic signature in the
+elevation map of Chapter~\ref{ch:metric}: a ring of positive height
+(the rim) surrounding a depression (the interior), with the depression
+containing a locally flat floor. The signature is a \emph{ring}, and
+detecting rings in an elevation map is a well-posed problem: find closed
+contours in the residual between the observed height and a locally fitted
+plane.
+
+The alternative, and the one that catches craters the elevation-map method
+misses, is to detect the \emph{rim} as a ridge. A crater rim\idx{crater rim} is a ridge
+line in the elevation map, and ridges can be detected as chains of local
+height maxima with a consistent orientation.
+
+Both methods are useful because they fail differently. The elevation-map
+method fails on craters whose floor is in shadow, because there is no depth
+measurement; the ridge method still sees the sunlit rim.
+
+\subsection{The shadow method}
+
+There is a third approach that uses the physics of Chapter~\ref{ch:illumination}
+directly: a crater casts a shadow, and the shadow's shape is a strong
+indicator of the structure's height and orientation.
+
+For a crater near the terminator, where the sun is low, the rim casts a
+shadow into the interior and the interior appears as a dark region. A dark
+circular region with a bright rim is the classic crater signature, and it
+works in monocular imagery at night, when stereo fails entirely.
+
+\section{How big is big enough to matter}
+
+The planner needs a threshold, and the threshold comes from the chassis.
+
+For a rover with a wheel radius $r$ and a wheelbase $L$, a crater of radius
+$R$ presents a step at its rim of height $h_{rim}$, and an interior slope.
+The rim is climbable if $h_{rim} \lesssim 0.5 r$. The interior slope is
+climbable if it is below the traction limit.
+
+The practical consequence is that \textbf{most craters are not obstacles at
+all} for a rover of any reasonable size. A 100\,cm crater with a 5\,cm rim
+and a gentle interior is simply a dip that the rover rolls through. A crater
+becomes an obstacle when it is large enough that the rim is steep relative to
+the wheel radius, or deep enough that the far wall is out of sight.
+
+This is why the perception requirement is not \emph{"find craters"} but
+\emph{"find craters that the chassis cannot pass"}. And it is why the
+detection threshold must be derived from a traversability test on the
+simulant, exactly as Chapter~\ref{ch:testprotocol} specifies.
+
+\section{The crater as a global planner's problem}
+
+At the kilometre scale, craters are a global planning problem and the
+treatment is straightforward.
+
+The global planner works from a map at a resolution where crater structure is
+resolved. For each crater in that map, the planner computes an \emph{entry
+cost}: how expensive it is to cross the crater's rim and interior, given the
+rim height, the interior slope, the floor's expected softness, and the
+probability of becoming stuck.
+
+Three outcomes are possible and all three must be handled:
+
+\begin{enumerate}
+\item \textbf{The crater is passable.} Its entry cost is finite and
+comparable to the surrounding terrain, and the planner routes straight over
+it.
+\item \textbf{The crater is passable but expensive.} Its entry cost is high
+relative to the alternative, and the planner routes around it. This is the
+common case, and it is the case that the energy model of
+Chapter~\ref{ch:energy} handles correctly: a crater floor is soft, so
+crossing it costs more than the detour.
+\item \textbf{The crater is impassable.} Its entry cost is infinite, and
+the planner routes around it, or reports that no route exists.
+\end{enumerate}
+
+\section{Why avoidance beats escape}
+
+The Opportunity\idx{Opportunity} rover is the case study, and the attribution matters, because
+the episode is frequently misremembered --- and the confusion usually runs in
+the direction of crediting it to the wrong rover.
+
+Opportunity landed in Meridiani Planum in January 2004, and shortly\cite{nasaOpportunity}
+afterwards it drove into a crater nicknamed Eagle Crater, about 20\,m
+across. The crater's rim turned out to be made of a soft, fine-grained
+material with a gentle slope --- not a vertical wall --- and the rover's
+wheels could not find purchase on it.
+
+The egress took about seven weeks. The drives up the far wall achieved about
+100 percent slip over a 12.5\,m segment, and on one attempt the rover ended
+up oriented about 45 degrees off the uphill direction. Opportunity finally
+climbed the edge and rolled out on 22 March 2004, and went on to traverse
+more than 45 kilometres before the mission ended in 2018, when a
+planet-encircling dust storm silenced it.
+
+That is the more instructive version of the story, and it is the one the
+planning literature actually uses. The rover was not trapped. It was slow,
+expensive and stuck for seven weeks, in a crater it had chosen to enter,
+having seen the rim from above before descending.
+
+Spirit\idx{Spirit} is the rover that is usually confused with it. Spirit landed in
+January 2004 as well, in the Columbia Hills region of Gusev Crater, summited
+Husband Hill in September 2005, and was immobilised in soft soil in May 2009,
+where NASA's assessment was that its wheels were unable to generate traction.
+
+What the Opportunity episode shows is not that wheeled rovers cannot handle
+craters. It shows that a rover which has driven into a crater it cannot leave
+has exchanged a recoverable situation for an unrecoverable one. The crater
+was visible from the rim above it, in imagery taken before the descent, and
+it was in the area the rover had been directed to explore.
+
+The alternative --- a rover that detects the crater, computes that the rim's
+material will not support it, and refuses the entry --- is a rover that
+continues to work.
+
+\begin{deeper}{A note on the "legged would have escaped" argument}
+It is often said that a legged robot could have escaped Eagle Crater, and
+this is probably right. A legged robot with compliant feet and active force
+control can hold itself on a low-friction slope in a way that a wheeled
+vehicle cannot.
+
+But the argument cuts both ways, and the second half is the one that is
+usually omitted. If the legged robot had \emph{not} been able to escape,
+then the rover that drove into Eagle Crater and could not leave would have
+been a \emph{more} capable machine that had nonetheless been destroyed by
+the same perception failure --- and the machine that was destroyed by the
+failure would have been carrying more mass, more actuators, and a larger
+power budget than the wheeled alternative would have needed.
+
+Legged mobility changes which craters are fatal. It does not change which
+craters are \emph{entered by mistake}. The perception requirement of this
+chapter is therefore identical for both platforms, and the cost of meeting
+it --- a good depth pipeline, a shadow-aware cost map, and a local planner
+with a veto --- is far less than the cost of a legged platform.
+
+The honest ordering is: build the perception first, because it is required
+either way; choose the platform on energy and complexity, which is what
+Chapter~\ref{ch:platform} does; and treat legged mobility as an upgrade for
+a later mission whose site is known to be rough.
+\end{deeper}
+
+\section{Testing crater handling}
+
+Crater handling is testable in a way that most navigation behaviour is not,
+because a crater can be built.
+
+\begin{enumerate}
+\item \textbf{Build the crater.} A regolith simulant bed with a crater of
+known geometry --- rim height, radius, interior slope, floor material.
+\item \textbf{Sweep the parameters.} Vary the rim height across the
+predicted threshold and confirm that the rover's behaviour changes from
+\emph{enter} to \emph{refuse} at the predicted point. If it does not, the
+threshold in the cost map is wrong, and this is a test that finds real bugs.
+\item \textbf{Test the floor.} Fill a crater with the finest simulant
+available and confirm the rover detects the softness --- through slip, if
+nothing else --- and adjusts its route.
+\item \textbf{Test the shadowed crater.} Place the crater so that its
+interior is in shadow at test time, and confirm the rover refuses the
+unobserved interior rather than driving into it.
+\end{enumerate}
+
+Step 2 is the one that catches the integration errors, because it tests the
+perception-to-planner interface rather than either component alone.
+
+\begin{keytakeaways}
+\item A crater is a \emph{negative} obstacle: the rover must descend into
+it and leave from the far side. The dangerous case is the small crater where
+one or two wheels commit while the others are still on the rim.
+\item A crater's floor is often the finest, softest material in the
+neighbourhood, even though it looks like the easiest ground --- impact
+gardening concentrates fines there.
+\item Craters at orbital resolution are detected morphologically; at rover
+scale they are detected as rings in the elevation map or as ridges, and the
+two methods fail differently, which is why both are useful.
+\item Most craters are not obstacles. The threshold that matters is
+derived from the chassis: rim height against wheel radius, interior slope
+against the traction limit.
+\item The planner must handle three cases: passable, passable but expensive
+(the common case, because crater floors are soft), and impassable.
+\item Spirit's loss in Eagle Crater was an entry mistake before it was a
+mobility failure. Avoidance beats escape, and avoidance requires perception
+that both platforms need anyway.
+\item The sharpest test is to build a crater, sweep its rim height across
+the predicted threshold, and confirm the rover's behaviour changes at the
+predicted point.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"Craters are the thing that kills rovers."} Craters are what
+\emph{ends} rovers that have already made a mistake. The mistakes are what
+kill them.
+\item \textbf{"A flat crater floor is safe ground."} It is the opposite.
+Impact gardening concentrates fine material in crater floors, so they are
+often the softest ground nearby and they look the flattest.
+\item \textbf{"Detecting craters is the hard part."} Detection at orbital
+scale is routine. The hard part is knowing which detected craters the
+\emph{chassis} cannot cross, and refusing them.
+\item \textbf{"If we build a legged rover we will not have this problem."}
+A legged rover has different crater problems. It still must not drive into a
+crater it cannot leave, and that requirement is identical.
+\end{commonmyths}\cite{aussel2025}

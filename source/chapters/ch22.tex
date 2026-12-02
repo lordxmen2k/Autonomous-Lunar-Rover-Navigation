@@ -1,0 +1,274 @@
+% =====================================================================
+%  Chapter 22
+% =====================================================================
+\chapter{Bring-Up}
+\label{ch:bringup}
+
+The rover is assembled. It does not yet work. This chapter is the sequence
+that takes it from a pile of parts to a machine that drives itself, and the
+order matters, because each stage isolates a class of fault before the next
+stage can confound it.
+
+\section{Stage 1: power}
+
+Before anything is connected to the battery, the power system is tested on
+the bench supply.
+
+\begin{enumerate}
+\item \textbf{Check every rail.} Measure the voltage at the output of each
+regulator with no load. A 5\,V rail that reads 5.02\,V unloaded may read
+4.6\,V loaded, and the difference is the regulator's dropout.
+\item \textbf{Load each rail.} Draw a known load and check the regulation.
+The compute rail must hold 5\,V at 3\,A.
+\item \textbf{Check the BMS.} Charge the pack, and confirm that the
+balancing function works and that the protection circuit trips at the
+configured limits. This is a test you can do with the pack disconnected from
+everything else, and it is the test that prevents a cell from being
+destroyed.
+\item \textbf{Measure the idle draw.} With the compute off and everything
+else connected, measure the draw. It should be a few tens of milliamps. A
+larger figure means something is not asleep that should be.
+\end{enumerate}
+
+\section{Stage 2: compute}
+
+\begin{enumerate}
+\item Boot the compute with the camera disconnected. Confirm the system
+comes up, the network is configured, and the storage is mounted.
+\item Confirm the camera enumerates and that frames arrive. Check the
+timestamps: capture them over a minute and confirm that the frame rate is
+what was configured and that the intervals do not jitter by more than a few
+milliseconds.
+\item Measure the power draw of the compute alone, at idle and under a
+synthetic inference load. Compare with the budget of Chapter~\ref{ch:power}.
+A Jetson that draws 30\,W where 15\,W was budgeted changes the whole power
+design.
+\item Measure the \emph{end-to-end} latency: from the camera's capture
+timestamp to the availability of a depth map. This is the number the
+navigation loop depends on, and it is the one that surprises people.
+\end{enumerate}
+
+\section{Stage 3: individual motors}
+
+Each motor is tested alone, with the rover on blocks so that the wheels are
+free.
+
+\begin{enumerate}
+\item Confirm the encoder counts in the correct direction and that the
+count is proportional to the commanded velocity. A reversed encoder\idx{encoder} will
+produce a closed control loop that accelerates instead of stopping, and the
+symptom appears as an instability rather than as a wiring fault.
+\item Measure the no-load current and the stall current. Compare the stall
+current with the wire's rating and with the fuse.
+\item Confirm the current-sense reading. Drive the wheel against a light
+load and confirm the reported current rises.
+\item Confirm that the wheel's free running is straight, with no rubbing.
+\end{enumerate}
+
+\section{Stage 4: the drivetrain}
+
+With all six motors fitted and the wheels on, the rover is tested on blocks.
+
+\begin{enumerate}
+\item Command each wheel individually and confirm that it turns and that the
+encoder counts rise at the expected rate.
+\item Command a straight line and confirm all six wheels turn at the same
+rate. If the left and right sides differ, the rover will veer, and the
+veer will be blamed on the motor controller.
+\item Measure the odometer: command a known number of encoder counts and
+measure the distance the rover moves. This establishes the effective wheel
+radius, which is a calibration\idx{calibration} constant that must be written down.
+\item Command a turn and confirm the turn radius matches the kinematic
+prediction for a differential drive.
+\end{enumerate}
+
+The effective wheel radius deserves particular attention, because it is the
+constant that converts encoder counts into distance and it is almost never
+the nominal radius. A tyre's rolling radius changes with load, and a
+deformed wheel on soft ground has a larger effective radius than the same
+wheel on a bench.
+
+\section{Stage 5: the suspension}
+
+\begin{enumerate}
+\item Put the rover on a flat surface and confirm all six wheels touch.
+\item Measure the body height. This is the camera's reference and it must be
+recorded.
+\item Raise one wheel onto a 30\,mm block and measure the body tilt. It
+must be within about 3 degrees.
+\item Raise the middle wheel and confirm the rocker-bogie articulates as
+designed and that nothing fouls.
+\item Drive the rover over a series of blocks of increasing height and
+confirm that the body stays level and that the wheels maintain contact.
+\end{enumerate}
+
+This stage is where the rocker-bogie's value is demonstrated or lost. If the
+body tilts visibly, the camera view is swinging, and the stereo
+rectification between frames is being invalidated in exactly the way
+Chapter~\ref{ch:chassis} warned about.
+
+\section{Stage 6: the sensors}
+
+\begin{enumerate}
+\item Confirm the stereo pair sees a common scene and that the depth map is
+geometrically sensible: a flat floor produces a flat depth map.
+\item \textbf{Calibrate the baseline and height.} Measure the baseline
+between the optical centres with calipers and the camera height above the
+reference plane. Write both into the configuration file, and re-measure
+them if the camera mount is ever disturbed.
+\item Confirm the IMU's orientation relative to the body frame and record
+it.
+\item Rotate the rover by hand and confirm that the IMU and the encoder
+odometry agree on the direction of rotation.
+\end{enumerate}
+
+\section{Stage 7: state estimation}
+
+The rover is now stationary on a flat surface.
+
+\begin{enumerate}
+\item Compare the IMU's static reading against the gravity vector. On the
+Moon the reading would be 1.62\,m/s$^2$; on Earth it is 9.81, and the
+filter must be told which planet it is on. This is not a detail: a filter
+that expects Earth gravity\idx{gravity} on the Moon will produce a wrong accelerometer
+bias estimate and a wrong attitude.
+\item Push the rover along the floor in a straight line and compare the
+visual odometry's displacement with the physical displacement. They should
+agree to within a few percent on a hard floor.
+\item Roll the rover slowly and check that the estimated attitude tracks
+the measured body angle.
+\item Now push the rover on \emph{regolith simulant}. The visual odometry
+should still track, and the encoder odometry should diverge. That divergence
+is the slip, and it is the first real measurement the rover has taken of
+the ground.
+\end{enumerate}
+
+\section{Stage 8: perception}
+
+\begin{enumerate}
+\item Run the stereo pipeline over recorded orbital imagery and over
+hand-labelled rover images, and compare the detections with the labels. This
+is the test that should have been run before the rover was built, and it is
+the test that finds perception bugs cheaply.
+\item Place the rover in front of a known obstacle at a measured distance
+and confirm that the elevation map reports the right height.
+\item Place the rover at the edge of a shadow and confirm that the cells in
+the shadow are marked unknown rather than flat. This is the shadow veto of
+Chapter~\ref{ch:detection} and it must be verified explicitly.
+\item Cover the camera lens partially, or reduce the exposure until the
+scene is dark, and confirm that the pipeline reports no depth rather than
+wrong depth.
+\end{enumerate}
+
+\section{Stage 9: planning}
+
+The rover is still on blocks, but the cost map can be exercised.
+
+\begin{enumerate}
+\item Feed a synthetic cost map with known impassable cells and confirm
+that the planner's path never touches them.
+\item Confirm that the planner reports failure rather than a truncated path
+when no route exists.
+\item Confirm that the local planner refuses a trajectory crossing an
+impassable cell, even when the progress term strongly favours crossing it.
+This is the weight test of Chapter~\ref{ch:local}, and it is the most
+important single assertion in the system.
+\end{enumerate}
+
+\section{Stage 10: the first drive}
+
+And now the rover drives.
+
+\begin{enumerate}
+\item On a flat floor, with no obstacles: command a 1\,m drive and confirm
+the rover stops where it was told to, within a few centimetres.
+\item On simulant: repeat, and expect the distance travelled to be
+noticeably shorter than the distance commanded. That difference is the slip,
+and the first number the rover produces that is not a test but a
+measurement.
+\item Introduce a single obstacle that the rover should drive around, and
+confirm that it does.
+\item Introduce an obstacle that the rover should \emph{refuse}, and
+confirm that it stops and reports.
+\item Increase the distance and the obstacle density gradually. Every
+failure at this stage is information about a threshold that was set by
+assumption rather than by measurement.
+\end{enumerate}
+
+\section{Stage 11: the crater test}
+
+The test that the owner named, and the one that should be run before
+anything else is tried outdoors.
+
+\begin{enumerate}
+\item Build a crater in the simulant with known geometry: a rim of
+measured height, an interior slope, and a floor of the finest simulant\idx{regolith simulant}
+available.
+\item Drive the rover towards it and confirm it refuses.
+\item Now \emph{lower} the rim until the rover should accept it, and
+confirm that it does. The transition point is the measurement, and it is
+the test that validates the cost map against the chassis.
+\item Repeat with the crater in shadow, and confirm the rover refuses the
+unobserved interior regardless of the rim height.
+\item Repeat with the crater lit from a low sun angle, so that the shadow
+falls across the rim, and confirm that the shadow is not mistaken for a
+positive obstacle.
+\end{enumerate}
+
+\section{Stage 12: outdoors}
+
+The last stage, and the one that tests what no bench can: sunlight.
+
+\begin{enumerate}
+\item Drive outdoors in full sun and confirm that the perception works at
+real illumination.
+\item Drive with the sun low, behind the rover, and confirm that the
+exposure is adequate.
+\item Drive with the sun low and \emph{in front}, so that the scene is
+backlit and the shadows stretch towards the rover, and confirm that the
+shadow veto works. This is the hardest lighting condition and the one that
+will appear in the mission.
+\item Drive across a patch of loose dry sand, and confirm that the rover
+detects the softness through its slip and refuses to continue.
+\item Drive with the rover's own shadow in the field of view, and confirm
+that the shadow is not read as an obstacle.
+\end{enumerate}
+
+\begin{keytakeaways}
+\item Bring up in stages, isolating each subsystem before the next can
+confound it. The order in this chapter is chosen so that a fault is
+attributable.
+\item Measure the end-to-end perception latency, not the frame rate. A
+latency of 100\,ms at 0.1\,m/s is 10\,mm of ground-plane error, and it is
+invisible in a bench test.
+\item The effective wheel radius is a calibration constant, not the nominal
+radius, and it changes with load. Measure it.
+\item Test the filter against the gravity the filter expects. On Earth the
+accelerometer reads 9.81; on the Moon it reads 1.62, and a filter tuned for
+one will be wrong on the other.
+\item Verify the shadow veto explicitly, by driving towards a shadow and
+confirming that the cells are marked unknown rather than flat.
+\item Assert that the local planner refuses an impassable cell even when
+the progress term strongly favours crossing it. This is the most important
+single assertion in the system.
+\item The crater test is a parameter sweep, not a single case: lower the
+rim until the rover accepts it, and the transition point is the measurement
+that validates the cost map against the chassis.
+\item The last stage is outdoors, in real sunlight, with the sun low and
+in front. Nothing before that tests the thing that actually kills rovers.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"It drives, so it works."} It drives on a flat floor. The
+tests that matter are the ones with obstacles, shadows, soft ground and a
+crater.
+\item \textbf{"The odometry looks right."} The encoder odometry always
+looks right; that is what makes it dangerous. The interesting number is the
+discrepancy against visual odometry on simulant.
+\item \textbf{"The thresholds can be tuned later."} They can, but every
+one of them is a measurement, and the measurement is cheaper to take on the
+simulant bed than to infer from a failure in the field.
+\item \textbf{"Indoor testing is enough for a lighting change."} It is
+not. Indoors there is one light source at a fixed height; outdoors there is
+one light source that moves and casts shadows longer than the rover.
+\end{commonmyths}

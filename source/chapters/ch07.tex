@@ -1,0 +1,303 @@
+% =====================================================================
+%  Chapter 8
+% =====================================================================
+\chapter{Rock, Crater, Shadow}
+\label{ch:detection}
+
+A rover does not need to know the \emph{name} of the thing in front of it. It
+needs to know three things: how big it is, whether it is solid, and how far
+away it is. This chapter is about the detection stack that produces those
+three quantities, and about why the classical computer-vision approach and
+the modern learned approach are used together rather than instead of one
+another.
+
+\section{Three kinds of thing}
+
+The terrain in front of a rover contains objects that are not rocks, and
+conflating them is a common design error.
+
+\subsection{Positive obstacles}
+
+Rocks, ridges, crater rims, the ramp of a lander, the boom of an instrument.
+These are things to climb over or go around. The question is their height
+above the local ground.
+
+\subsection{Negative obstacles}
+
+Crater interiors, pits, troughs, the shadow\idx{shadow veto}ed depressions that look like
+pits in a low-sun image. These are things to descend into. The question is
+their depth and their far wall.
+
+\subsection{Surface features}
+
+Dust drifts, ripples, crater rays, ejecta rays, slopes. These are not
+obstacles at all. They are texture, and they matter because they are what
+stereo matching\idx{stereo matching} and visual odometry track.
+
+NASA's mobility guidance makes the positive/negative distinction explicitly
+and correctly, and it is the kind of distinction that a perception stack
+built by a machine-learning practitioner will get wrong if nobody tells them
+it exists. A model trained to detect \emph{obstacles} will fire on every
+slope and every shadow. A model trained to detect \emph{rocks} will not fire
+on the far wall of a crater, which is exactly where a rover is most likely to
+become stuck.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_perception.pdf}
+  \caption{The perception chain, from the stereo pair and the IMU to the
+  planner. The cost map carries both the traversability\idx{traversability} cost and the
+  occlusion state, and an unobserved cell is forbidden rather than flat.}
+  \label{fig:perception}
+\end{figure}
+
+\section{The classical pipeline}
+
+The pipeline that a planetary rover actually flies is classical, and it is
+worth understanding why.
+
+\subsection{Stereo matching}
+
+The standard approach is a block-matching or semi-global matching algorithm
+over a rectified stereo pair: for each pixel, search along the corresponding
+epipolar line for the best match, and regularise the result so that the
+depth field is smooth where the scene is smooth. The output is a disparity
+map and, through Equation~\ref{eq:depth}, a depth map.
+
+The regularisation is essential and it is also the source of a characteristic
+failure. A semi-global algorithm will happily smooth a genuine depth
+discontinuity --- the edge of a rock --- in exchange for a lower matching cost,
+producing a rounded, wrong edge. This is why a rover does not use the raw
+depth map for obstacle assessment but a filtered and segmented one.
+
+\subsection{Segmentation and the elevation map}
+
+The depth map is projected into a bird's-eye-view elevation grid, and the
+grid is then analysed for local structure. A cell that is significantly higher
+than its neighbours is a positive obstacle\idx{positive obstacle}; significantly lower, a negative
+one. The threshold is the step height the chassis can climb, from
+Chapter~\ref{ch:metric}.
+
+This is the point at which the machine's physical limits become the software's
+thresholds, and it is why the two specifications cannot be developed
+independently.
+
+\subsection{Stereo failure detection}
+
+A production system must know when its depth is untrustworthy, and the
+standard techniques are all cheap:
+
+\begin{itemize}
+\item \textbf{Left-right consistency.} After computing the depth from left
+to right, compute it again from right to left. If the two disagree, the
+match is wrong. This catches the great majority of matching errors at a cost
+of one extra match.
+\item \textbf{Texture and confidence.} Most matchers report a match
+quality score. Cells below a threshold are marked invalid rather than
+interpolated over.
+\item \textbf{Range limits.} Depth beyond the reliable range is discarded.
+At 10\,m with a 200\,mm baseline the disparity is small and the depth is
+noisy, so the far field should be handled by a different mechanism entirely.
+\end{itemize}
+
+\section{The learned pipeline, and where it fits}
+
+A learned perception model earns its place in two specific tasks and is
+actively harmful in others.
+
+\subsection{What learning is good at: classification}
+
+Distinguishing rock from ejecta from shadow from instrument shadow is a
+labelling problem, and labelling is what learned models do well. A network
+trained on labelled lunar imagery can segment the scene far more accurately
+than a hand-written classifier, because the distinctions that matter ---
+brightness, texture, shape, context --- are the ones a network learns
+automatically.
+
+This is genuinely useful, and it is used on planetary missions.
+
+\subsection{What learning is bad at: metric depth}
+
+A monocular network can produce a depth \emph{map} that looks convincing,
+and it will be wrong in a way that is dangerous, because its errors are
+structured rather than random. It will be wrong in the way that its training
+distribution is wrong, and it will be wrong \emph{confidently}, with no
+indication of uncertainty.
+
+The safe architecture uses learning for what it does well and geometry for
+what must be trusted. Concretely: use the learned segmentation\idx{segmentation} to label
+cells, and use the stereo geometry to measure them. Where the two disagree,
+prefer geometry, because geometry has a failure mode you can detect and
+geometry's failure mode is bounded.
+
+\subsection{Where learning helps most: the shadow problem}
+
+There is one place where learning is clearly the right tool and geometry is
+not: the shadow-based height estimate of Section~\ref{ch:illumination}. A\cite{thomas2025}
+shadow's extent is measurable from a single image, but detecting the shadow
+boundary reliably in an image with a hard terminator and no fill light is
+exactly the kind of problem where a learned edge detector trained on real
+lunar imagery will beat a hand-tuned filter.
+
+\subsection{What has actually been published}
+
+The claim that this is a solved problem at orbital scale and a live one at
+rover scale is not an assertion; it is a literature.
+
+At \textbf{orbital scale}, boulder detection from Lunar Reconnaissance
+Orbiter narrow-angle camera imagery is mature work. A RetinaNet-based\cite{loew2019}
+detector trained on a few thousand labelled images reached average
+precisions between about 0.69 and 0.89 depending on the class, and a
+later scan-based variant catalogued of the order of a hundred thousand
+fragmented boulders. The largest inventory so far is a YOLOv8 model applied
+across of the order of six hundred thousand narrow-angle frames, which
+produced something near ninety-four million candidate boulders --- the first\cite{aussel2025}
+quasi-global catalogue of its kind. That is the scale of the problem when
+the image is a spacecraft's.
+
+At \textbf{rover scale} the work is newer and the datasets are smaller. A
+Mask R-CNN trained on real Apollo and Chang'e frames, including ground truth\cite{castro2024}
+from the Yutu-1 panoramic camera, reports detection rates in the high
+seventies to low nineties percent for rocks, pebbles and craters
+respectively. A transformer detector reports precision around 0.98 and recall
+around 0.96 on a dedicated lunar rockfall dataset. The limiting factor is
+not the architecture; it is the number of labelled rover-scale images that
+exist, which is small.
+
+Two directions are worth watching. The first is the \emph{shadow} rather
+than the rock: at high solar incidence a boulder's shadow is a larger and\cite{stoken2023}
+easier target than the boulder, and a detector trained on shadows has been
+shown to recover boulder heights that the imagery alone does not give. The\cite{stoken2023}
+second is the foundation model, where a vision transformer pretrained on\cite{fraccaro2026}
+large corpora of lunar imagery with eleven modalities reports crater
+detection performance that beats the best general-purpose ImageNet
+baselines --- and, more interestingly, a randomly initialised model with the
+same architecture already beats most of them, which says that the
+architecture is doing part of the work and the lunar pretraining is doing
+the rest.
+
+The available training data is the real constraint, and it is worth knowing
+what exists. The public lunar corpora are the LROC narrow-angle archive of
+about two million images, the LOLA elevation products, a captioning and\cite{lucid2026}
+question-answering set built from LROC patches with captions grounded in
+the GRAIL gravity and LOLA slope fields, and the CRESENT line of lunar
+terrain imagery with crater annotations. A lunar captioning dataset of
+about ninety-six thousand patches with grounded captions is a useful
+starting point for a segmentation model; a crater-detection network trained\cite{lunanet2020}
+on the CRESENT lineage detected roughly twice as many craters as two
+earlier detectors on the same imagery.
+
+\begin{deeper}{Why the synthetic route is the practical one}
+The published sim-to-real result for lunar perception is the one that
+matters for a builder. A YOLOv8 detector trained \emph{only} on synthetic
+imagery lands within about 5 percent of the same detector trained on real
+imagery, and synthetic pretraining followed by a short period of real
+finetuning beats real-only training by about 14 percent in average
+precision. The ingredient that made the difference was path-traced
+rendering rather than a more elaborate physics model.
+
+That is a useful thing to know, because it inverts the natural assumption. The
+hard part of lunar perception is the \emph{appearance} --- the opposition
+effect, the hard terminator, the colour of the regolith --- and the hard part
+of rover mobility is the \emph{mechanics}. A simulator that renders the Moon
+well and models the regolith badly is still the right training environment
+for the perception half, because the perception half is the half that
+transfers worst.
+\end{deeper}
+\section{Detection thresholds come from the machine}
+
+The most consequential design decision in the perception stack is not
+algorithmic. It is the choice of what counts as an obstacle.
+
+The published mobility requirement for a large rover vehicle is to traverse
+rocks up to 30\,cm in height. The same source records that in qualification
+testing for the VIPER programme, a mobility test platform was driven over
+rocks 20\,cm in height on an incline, and that in some cases the platform
+traversed the rock easily while in others it was unsuccessful --- with the
+outcome highly dependent on the shape and orientation of the rock. A rock
+resting loose on the surface with a gradual contact face was climbed. A rock
+embedded in the soil with a nearly vertical contact face stopped the rear
+wheel dead.
+
+This has two implications that a builder must respect.
+
+First, \textbf{the height threshold alone is insufficient}. A 25\,cm
+embedded rock with a vertical face may be impassable while a 40\,cm loose
+rock with a gentle face may be fine. A perception stack that reports only
+height is losing information that matters.
+
+Second, \textbf{the safe threshold must be below the nominal capability}.
+If the chassis can climb 30\,cm in the best case, then the detection
+threshold should be set lower, because the best case does not occur. The
+appropriate margin is not a matter of taste; it should be derived from a
+traversability test campaign on the simulant, which is what
+Chapter~\ref{ch:testprotocol} specifies.
+
+\section{Building the detection set from the elevation map}
+
+A worked procedure for a prototype, in the order the steps must happen.
+
+\begin{enumerate}
+\item \textbf{Compute the elevation map} from the stereo pair, in the
+bird's-eye-view frame, with per-cell uncertainty, and with invalid cells
+marked as invalid rather than interpolated.
+\item \textbf{Compute local statistics} over a small neighbourhood: the
+maximum height difference to any neighbour within a radius equal to the wheel
+radius, and the minimum. These are the step-up and step-down candidates.
+\item \textbf{Classify} each candidate as a positive or negative obstacle
+using the sign and the shape of the neighbourhood. A step-up is a positive
+obstacle; a step-down is a negative one.
+\item \textbf{Threshold against the chassis}, using the measured step
+capability from the traversability test, not the nominal one.
+\item \textbf{Apply the shadow veto.} A cell whose only evidence is a
+luminance step with no depth discontinuity is a shadow, not an obstacle. This
+one rule removes a large fraction of false positives, and it is the single
+highest-value piece of logic in the stack.
+\item \textbf{Propagate uncertainty.} A cell with high depth uncertainty
+adjacent to a candidate obstacle raises the obstacle's cost rather than
+removing it.
+\end{enumerate}
+
+Step 5 is worth dwelling on. On the Moon, the most common false positive in a
+vision-based obstacle detector is a shadow edge, and the most common false
+negative is an obstacle that happens to be in shadow. The veto handles the
+first. The second is handled by refusing to drive into shadow at all --- by
+treating an unlit region as forbidden until it has been directly observed
+under better light.
+
+\begin{keytakeaways}
+\item The perception stack must distinguish positive obstacles (climbed
+over), negative obstacle\idx{negative obstacle}s (descended into), and surface features (which are
+texture, not obstacles). A detector trained only on \emph{obstacles} fires on
+every slope.
+\item The flown architecture is classical: stereo matching, projection into a
+bird's-eye-view elevation grid, local analysis for step-up and step-down
+candidates, thresholding against the chassis's measured capability.
+\item Semi-global matching smooths genuine depth discontinuities, so the raw
+depth map is not what obstacle assessment uses.
+\item Learned models belong in classification, not in trusted metric depth.
+Where the two disagree, geometry wins, because geometry's failure is
+detectable and bounded.
+\item Height alone does not determine traversability. A 25\,cm embedded
+rock with a vertical face stopped the VIPER test platform dead; a 40\,cm
+loose rock with a gentle face was climbed.
+\item The highest-value single piece of logic in the stack is the shadow
+veto: a luminance step with no depth discontinuity is a shadow, not an
+obstacle.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The neural network gives us the depth map now."} It gives a
+plausible one. On an unfamiliar world with a distribution unlike its
+training data, its errors are structured and it has no way to tell you.
+\item \textbf{"Detection thresholds can be set from the chassis
+specification."} They can be set from the chassis's \emph{measured}
+capability, and the measured capability is always below the specification.
+\item \textbf{"Shadows are easy to filter out."} Filtering a shadow edge
+out of a depth map is easy; the hard case is an obstacle that is \emph{in}
+shadow, and the only safe response to that is to refuse the region.
+\item \textbf{"More training data fixes perception on the Moon."} There
+are very few labelled lunar images at rover scale, and synthetic data
+generalises only as far as the simulator is faithful. The shadow veto, which
+is a physical argument rather than a learned one, transfers for free.
+\end{commonmyths}

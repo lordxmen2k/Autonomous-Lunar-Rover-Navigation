@@ -1,0 +1,214 @@
+% =====================================================================
+%  Chapter 20
+% =====================================================================
+\chapter{Wiring}
+\label{ch:wiring}
+
+The wiring\idx{wiring} is where a rover becomes either a machine or a collection of
+parts. This chapter specifies it, and it treats wiring as what it is: a
+system whose job is to deliver power and signals without introducing
+noise, and whose failures are the hardest to diagnose because they are
+intermittent.
+
+\section{The power distribution system}
+
+\subsection{Topology}
+
+The rover needs four distinct rails, and they must not be casually
+interchanged.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Power rails. The separation between the motor rail and the compute
+rail is the single most important electrical decision in the design.}
+\label{tab:rails}
+\begin{tabular}{llll}
+\toprule
+\textbf{Rail} & \textbf{Source} & \textbf{Load} & \textbf{Notes} \\
+\midrule
+Battery & 2S2P Li-ion, 7.4\,V nominal & --- & 2600\,mAh at 2\,S \\
+Motor & 7.4\,V direct & 6 drives & Starved by stall current; separate return \\
+Compute & 7.4\,V $\rightarrow$ 5\,V buck & Jetson, cameras & Regulated, filtered \\
+Logic & 7.4\,V $\rightarrow$ 3.3\,V LDO & IMU, sensors & Low noise \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The topology is a star, and the star point --- where all the grounds meet ---
+must be a single physical point on the chassis, not a distributed ground
+plane. Star grounding is unfashionable in high-frequency design and it is
+exactly right here, because the problem is not high-frequency crosstalk; it
+is large transient currents through shared return paths.
+
+\subsection{Why the separation matters}
+
+Consider the failure that motivates this. A wheel strikes a rock and the
+motor stalls. The motor's stall current is several times its running
+current. If the motor and the compute share a return path, the voltage
+across that path rises with the current, and the compute rail sags.
+
+What the rover does in that moment depends on the compute's behaviour. If
+the compute browns out, the camera drops a frame, the elevation map develops
+a hole, and the local planner sees an unexplained discontinuity in the
+terrain. The rover may then refuse\idx{fuse} to move, and the operator spends an
+afternoon debugging a perception fault that was caused by an electrical
+event ten milliseconds earlier.
+
+With separate paths and a single ground join, the motor's transient is
+confined to the motor rail and the compute never sees it.
+
+\subsection{Fusing}
+
+Every rail needs its own fuse, sized to the wire rather than to the load.
+The rule is that the fuse protects the wire, so it is rated below the wire's
+current-carrying capacity and above the load's maximum.
+
+The motor rail in particular should be fused close to the battery, where the
+wire is shortest, because a short in a motor lead that is not fused close to
+the source will burn the harness before the fuse at the battery clears.
+
+\subsection{Battery management}
+
+A two-cell pack needs a protection and balancing circuit. The A123
+ANR26650M1B cells used in the mid-tier build are \emph{unprotected}, so the
+BMS is not optional with them; with the Samsung 30Q cells, a protection
+board is still required for over-discharge protection.
+
+The BMS should also report the pack's state of charge, because
+Chapter~\ref{ch:energy} makes the route cost a function of the vehicle's
+state, and that requires a voltage measurement.
+
+\section{Signal wiring}
+
+\subsection{Separation from power}
+
+The rule is simple and it is the rule that gets broken: signal wires run
+separately from power wires, and where they must cross, they cross at
+ninety degrees.
+
+The specific failure mode is motor noise coupling into the encoder lines
+and into the camera's USB 3 connection. A motor that is quiet on the bench
+will inject noise into a running system, and the symptom --- occasional
+glitches in the stereo depth --- is maddening to diagnose because it is
+intermittent and load-dependent.
+
+\subsection{Twisted pairs}
+
+Encoder signals and the IMU's SPI lines should be twist\idx{twisted pair}ed pairs, with the
+twist maintained over the whole run. Twisting costs nothing and it works:
+it converts differential-mode interference into common-mode, which the
+receiver rejects.
+
+\subsection{Shielding and grounding}
+
+Shielded cable is worth using for the camera connections, with the shield\idx{shielding}
+terminated at the compute end only. A shield grounded at both ends of a
+long run becomes an antenna.
+
+\subsection{The cable routes}
+
+Every cable from the compute to the periphery is a potential failure, because
+it is where the rover flexes. The rules:
+
+\begin{itemize}
+\item Leave a service loop of at least 50\,mm at each end, so that the
+cable can be replaced without dismantling the structure.
+\item Do not run cables across a suspension pivot. Route them so that the
+motion is taken up at the service loop, not at the connector\idx{connector}.
+\item Use a latching connector, and strain-relieve it mechanically. A
+connector that is held only by its own contacts will eventually work its way
+loose under vibration.
+\item Label both ends. The rover will be disassembled at least once, and the
+cable that is unidentified will be the one that is wrong.
+\end{itemize}
+
+\section{The emergency stop}
+
+The emergency stop\idx{emergency stop} is a physical circuit, not a software flag. It must
+remove power from the motor rail directly, at a point that is reachable from
+outside the rover without tools and without the rover being powered.
+
+The recommended implementation is a normally-closed latching switch in
+series with the motor rail's contactor or high-side switch, wired so that
+\emph{loss of any wire} also removes motor power. A normally-closed circuit
+fails safe: an unplugged emergency switch stops the rover, which is the
+correct failure direction.
+
+\begin{deeper}{Why the emergency stop is a hardwired circuit}
+It is tempting to implement the emergency stop as a GPIO line that the
+software watches, and to have the software stop the motors. This is
+acceptable as a \emph{secondary} measure and unacceptable as the primary
+one, for a reason that is specific to the software in this book.
+
+The software's job is to make decisions, and the software can be wrong in
+ways that are hard to predict --- a mis-estimated cost map, a stale
+elevation map, a filter that has diverged. The emergency stop exists for
+the case where the software is wrong in a way that makes the rover move
+when it should not. A software emergency stop that is triggered by the same
+misbehaving software does not help.
+
+The hardwired circuit is the one that works when the software is confused.
+It should be entirely independent of the compute, and it should remove
+power at the motor rail rather than commanding a deceleration.
+\end{deeper}
+
+\section{The wiring checklist}
+
+Before the rover is closed up:
+
+\begin{enumerate}
+\item Continuity checked on every rail end to end, and every ground
+connection checked for a low-resistance path to the star point.
+\item No short between any two rails.
+\item The emergency stop verified by pulling it, not by assuming it.
+\item Every connector verified by eye at both ends, with the strain relief
+in place.
+\item The camera and IMU cables checked for continuity and for the absence
+of a short to ground.
+\item The motors checked individually, with the encoder count direction
+recorded.
+\item A photograph taken of every harness route, before it is hidden.
+\end{enumerate}
+
+That last item is not sentimental. A photograph of the harness routing
+saves an hour every time the chassis comes apart, and the chassis will come
+apart.
+
+\begin{keytakeaways}
+\item Four rails, star-grounded at a single physical point. Star grounding
+is normally frowned upon and it is exactly right for this problem, because
+the problem is transient current, not crosstalk.
+\item The motor rail and the compute rail must be separate paths with a
+single ground join. A shared return path turns every motor stall into a
+perception fault.
+\item Fuses protect the wire, not the load, and the motor rail's fuse goes
+close to the battery.
+\item Unprotected LiFePO$_4$ cells require a BMS; so do Li-ion cells, for
+over-discharge protection.
+\item Signal wires run separately from power wires and cross at ninety
+degrees; encoder and SPI runs are twisted pairs; camera shields terminate
+at one end.
+\item Every cable takes a service loop, avoids suspension pivots, uses a
+latching connector with mechanical strain relief, and is labelled at both
+ends.
+\item The emergency stop is a normally-closed hardwired circuit in the
+motor rail, so that a broken wire also stops the rover. It must be
+independent of the compute.
+\item Photograph every harness route before closing the chassis.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A software emergency stop is enough."} It fails exactly
+when it is needed, because the failure mode that motivates the stop is a
+software failure.
+\item \textbf{"Ground loops are a high-frequency problem."} Here the
+problem is a motor drawing several amps through a shared return, which is a
+low-frequency problem with a large amplitude, and a star point fixes it.
+\item \textbf{"Twisting the wires is over-engineering."} It is free and it
+is the difference between an intermittent fault that never reproduces and
+one that reproduces on demand.
+\item \textbf{"The connectors are rated for the current."} The connector
+holds; the \emph{wire} next to it fails, and the fuse is what protects the
+wire.
+\end{commonmyths}

@@ -1,0 +1,362 @@
+% =====================================================================
+%  Chapter 16
+% =====================================================================
+\chapter{Electronics}
+\label{ch:electronics}
+
+This chapter specifies the electronic systems of the prototype: what to buy,
+what each part does, and what it costs. The figures are current at the date
+of writing and are the kind that change without notice, so every one is
+given with its source and the date it was checked.
+
+\section{A warning about prices}
+
+The electronics market moved significantly during 2026, and the vendor pages
+did not always move with it.
+
+NVIDIA's own product pages continued to advertise the Jetson\idx{Jetson} Orin Nano\idx{Jetson Orin Nano} Super
+Developer Kit at \$249 after the list price had risen to \$399, with
+single-unit distributor pricing at \$479. The Raspberry Pi 5 8\,GB is \$175
+and the 16\,GB is \$385, following a price rise on 16\,GB products
+announced on 2 November 2026.
+
+The lesson for a builder is not to trust any single source. Check the
+manufacturer's page for the specification and a live distributor listing for
+the price, and check dated news for changes. Every price in this chapter
+carries the date it was verified, and the table in
+Chapter~\ref{ch:bom} is the one to fill in before ordering.
+
+\section{Compute}
+
+\subsection{The three tiers}
+
+The compute\idx{compute} decision is between three options.
+
+\textbf{Jetson Orin Nano Super Developer Kit.} 67 INT8 TOPS, 8\,GB LPDDR5,
+7 to 25\,W, \$399 verified in July 2026 (\$479 at single-unit Arrow
+pricing). It carries CUDA, TensorRT, the CSI camera\idx{camera} interface and USB 3, and
+the same carrier board accepts the NX modules. This is the recommended
+mid-tier.
+
+\textbf{Raspberry Pi 5, 8\,GB.} \$175. 4.8\,W idle, 11.6\,W peak.
+Visual odometry and a stereo pipeline run on the CPU at roughly 15 to
+20\,frames per second, which is adequate for the 15\,Hz rate this book
+specifies but leaves little headroom.
+
+\textbf{Raspberry Pi AI HAT.} A Hailo-8L accelerator gives 13 INT8 TOPS at
+2 to 4\,W for \$70, or a Hailo-8 gives 26 TOPS for \$110. This is an
+\emph{inference} accelerator: it runs a neural network at speed but does not
+help with visual odometry, which is a geometric computation rather than an
+inference workload. It is a way of running a learned perception model
+cheaply, not a way of running the whole stack.
+
+\subsection{What was deliberately not chosen}
+
+The Jetson Orin NX 16\,GB module gives 157 sparse TOPS at 10 to 40\,W, at
+\$999 for a single unit --- over budget for a prototype whose entire purpose
+is to demonstrate navigation.
+
+The Jetson Orin Nano 2 is worth watching but not designing around. NVIDIA
+announced it on 25 August 2026 with 78 TOPS in an 8\,GB module at a 15\,W
+mode, but it is not available until the first half of 2027.
+
+\section{Cameras}
+
+\subsection{The shutter is the specification that matters}
+
+As Chapter~\ref{ch:metric} established, a rolling shutter shears the image
+by $v t_r$, and with a 400\,mm baseline the left and right images shear
+differently, corrupting the disparity.
+
+The arithmetic again, for the specific baseline of this prototype: at
+0.1\,m/s with a 20\,ms readout the shear is 2\,mm, which is tolerable. At
+0.3\,m/s it is 6\,mm, and the depth at 2\,m begins to degrade visibly. The
+prototype's nominal speed is about 0.1\,m/s, so rolling shutter would be
+borderline acceptable, and the margin would vanish the first time the rover
+was pushed.
+
+\subsection{The options}
+
+\textbf{Luxonis OAK-D Pro.} \$429. RGB on a rolling-shutter IMX378 at up to
+60\,fps and 12\,MP, plus a \emph{global}-shutter OV9282 at up to
+120\,fps and 1\,MP, on a 2.5 to 3\,W base and up to 15\,W with the IR
+illuminator. The on-board depth pipeline and the USB 3 interface make it the
+best value in the list, and the device-internal stereo synchronisation
+removes the sub-millisecond timing problem entirely.
+
+\textbf{Luxonis OAK-D S2.} \$329, with stereo at up to 255\,fps.
+\textbf{Luxonis OAK-D Lite.} \$269, with no IMU.
+
+\textbf{FLIR Blackfly S BFS-U3-16S2C-CS.} \$371 at DigiKey with a four-week
+lead. A global-shutter IMX273 at 1440$\times$1080 and 226\,fps at 3\,W,
+with an external trigger for hardware stereo synchronisation. This is the
+option when exact timing control matters more than cost.
+
+\textbf{Cheap CSI global-shutter modules.} The Waveshare OV9281-160 at
+\$29.99 and the DFRobot OV9281 at \$25.90 are 1\,MP global-shutter cameras
+at 1280$\times$800 and about 1.2\,W. A pair of these gives a working
+global-shutter stereo rig for under \$60, and for a prototype that is the
+right starting point. The lens quality and the fixed focus are the
+compromises.
+
+\textbf{Raspberry Pi Global Shutter Camera (IMX296).} 1.58\,MP at
+1456$\times$1088 and 60\,fps, about 1.5\,W. The price could not be
+confirmed at the time of writing, with some retailers showing only a
+notify-me page, so it should be treated as unavailable until confirmed.
+
+\subsection{The trap to avoid}
+
+The Raspberry Pi\idx{Raspberry Pi} Camera Module 3 uses a rolling-shutter IMX708 and costs
+\$15 to \$25. It is an excellent situational-awareness camera and it is
+\emph{not} a stereo sensor. Building a stereo pair from two CM3 modules
+produces a depth map with a systematic error that grows with speed and with
+depth, and that error will be diagnosed as a calibration problem for a long
+time before its true cause is found.
+
+\section{The IMU and time synchronisation}
+
+\subsection{Which IMU}
+
+The BNO055 and BNO085 are the same silicon with different firmware and cost
+about \$30. The BNO085 adds the ability to run the sensor fusion
+onboard. Adafruit warns that the BNO08x parts can violate the I$^2$C
+specification in some circumstances, particularly with multiplexers, and
+recommends SPI.
+
+The ICM-42688-P is the better sensor on paper --- gyro noise density of
+2.8\,mdps/$\sqrt{\mathrm{Hz}}$ --- but the bare part carried a sixteen-week
+lead time at DigiKey, and the SparkFun BMI270 breakout at \$17.58 is a
+serviceable alternative.
+
+For a prototype: the BNO085 over SPI. The fusion is convenient, the price is
+low, and the interface is well documented.
+
+\subsection{What time synchronisation is actually needed}
+
+The three pairings need three different treatments, and Chapter~\ref{ch:state}
+set out why.
+
+\begin{itemize}
+\item \textbf{IMU to wheel encoder.} One shared monotonic clock in the
+control loop at 100 to 200\,Hz. No network time protocol required.
+\item \textbf{Camera to IMU.} About 1\,ms is adequate, and it is achieved
+by using the driver's \emph{capture} timestamp --- the moment the shutter
+fired --- rather than the time the frame reached user space, which is
+jittered by the pipeline.
+\item \textbf{Left camera to right camera.} Sub-millisecond, and the
+tightest constraint in the system. Achieved either inside the camera device,
+where the OAK's on-board synchronisation handles it, or with hardware trigger
+lines driven from the host.
+\end{itemize}
+
+On the compute side, the Jetson Orin supports precision time protocol over
+Tegra network interfaces. The Raspberry Pi 5 cannot accept an external
+pulse-per-second signal into its PTP hardware clock; the signal must be
+captured on a GPIO pin through the \texttt{pps-gpio} driver, which adds
+about 5 to 30\,microseconds of latency under a real-time kernel.
+
+\section{Motion hardware}
+
+\subsection{How much torque is actually needed}
+
+The torque requirement follows directly from Equation~\ref{eq:drawbar}. With
+a coefficient of rolling resistance $C_{rr}$, the torque at each wheel on
+flat ground is
+
+\begin{equation}
+\tau = \frac{C_{rr} m g r}{N},
+\label{eq:tauflat}
+\end{equation}
+
+with $N$ the number of driven wheels, and on a slope of angle $\alpha$ the
+gravity term adds $\frac{m g r \sin\alpha}{N}$.
+
+The interesting result is that \textbf{torque is not the binding constraint}.
+For a 6\,kg rover with 80\,mm wheels on a 15 degree Earth slope at
+$C_{rr} = 0.3$, the requirement is about 0.32\,N$\cdot$m per wheel with
+four wheels, or 0.22\,N$\cdot$m with six. On the Moon the same traverse
+needs roughly six times less, because the gravity term falls while the soil
+term does not.
+
+Two cautions follow. First, the coefficient used here is an assumption, and
+the real value for regolith simulant must come from a drawbar pull test
+(Chapter~\ref{ch:testprotocol}) --- and every torque figure scales linearly
+with it. Second, a bench-floor surface has a rolling resistance coefficient
+of roughly 0.02 to 0.05, so \textbf{testing on a hard floor understates the
+regolith demand by about a factor of ten}. A rover that climbs easily in a
+workshop may not climb at all in a bucket of simulant.
+
+\subsection{Selected motors}
+
+\textbf{Pololu \#4693.} 50:1 planetary, 24\,V, 200\,RPM, stall torque
+23\,kg$\cdot$cm (2.26\,N$\cdot$m), 3\,A, 12\,W maximum, with a 64
+counts-per-revolution encoder giving 3200 counts at the output. \$60.95.
+This is the recommended drive motor.
+
+\textbf{Pololu \#2828.} 150:1, 12\,V, stall torque 49\,kg$\cdot$cm,
+67\,RPM, 9600 counts. \$60.95. Better for climbing, worse for speed.
+
+\textbf{JGA25-370 with encoder.} 170\,RPM, 12\,V, \$3.71 to \$7.85 from
+the usual marketplaces. Cheap, but with no real datasheet, and it is the
+part most likely to differ from its listing.
+
+\subsection{Controllers}
+
+The ODrive Pro and S1 are single-axis boards at \$229 and \$149, so a
+six-wheel rover needs six of them at \$1,374 --- which is why the \$46.99
+four-in-one ESC with BLHeli\_S, DShot and current sensing is the better value
+for a prototype, despite the import duty on it.
+
+\subsection{The wheel bore problem}
+
+This is a detail that ends builds, and it costs nothing to check first.
+
+The Pololu 80$\times$10\,mm wheels are \$8.75 per pair but have a
+\textbf{3\,mm bore}. The 37D and JGA25-370 shafts are \textbf{6\,mm}. A
+wheel that does not fit its motor is a dead end at the assembly bench, and
+the fix --- sourcing a 6\,mm-bore polyurethane wheel --- is not always
+available in the size wanted.
+
+\section{Power}
+
+\subsection{The cells}
+
+Samsung 30Q at \$4.99 (2950\,mAh, 15\,A continuous) and Molicel P28A at
+\$7.99 are the workhorse lithium-ion choices. The A123 ANR26650M1B
+LiFePO$_4$ cell at 3.2\,V, 2600\,mAh and 70\,A continuous is better for
+discharge current, but it is \textbf{unprotected} and needs a battery\idx{battery}
+management system.
+
+Lithium thionyl chloride (Li-SOCl$_2$) cells such as the ER14505 at \$2.95
+are excellent for sensors, but their continuous current is limited to around
+50\,mA --- nowhere near enough to drive motors. This is a common and
+completely understandable mistake in a parts list.
+
+\subsection{The solar charging problem}
+
+Every verified solar\idx{solar} charger in the low-cost range is \textbf{1S only}: the
+bq24074 at \$14.95 with near-MPPT behaviour, the bq25185 with a 5\,V boost,
+the CN3791 with true MPPT, and the MP2636. A rover with a 2S to 4S pack
+therefore needs a real multi-cell battery management system with a balancing
+charger, and that is where the hidden cost in a solar rover's parts list
+lives.
+
+Panels are cheap: an Adafruit 6\,V 2\,W panel is \$20.95 and a 5\,V
+10\,W panel is \$64.95, with 10 to 20\,W 12\,V kits at \$46 to \$60.
+
+\subsection{Does a 20 watt panel support this rover?}
+
+The duty cycle calculation is worth doing explicitly, because the answer is
+usually no and the error is expensive.
+
+The load breakdown for the prototype:
+
+\begin{itemize}
+\item Jetson Orin Nano Super, 15 to 20\,W
+\item OAK-D Pro, 2.5 to 3\,W
+\item IMU, under 0.05\,W
+\item six drives, 1 to 5\,W
+\item power conversion, about 1\,W
+\end{itemize}
+
+which is \textbf{20 to 30\,W typical and 35 to 40\,W peak}.
+
+Now the input side. Taking an 8-hour day, a 20\,W panel and four peak-sun
+hours at an efficiency of 0.7 gives
+
+\begin{equation}
+E_{day} = 20 \times 4 \times 0.7 = 56 \; \mathrm{Wh/day},
+\label{eq:solar}
+\end{equation}
+
+and at a depth of discharge of 0.8, about 45\,Wh is available.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Required battery capacity for the prototype against average load,
+assuming an 8-hour day, a 20\,W panel at 0.7 efficiency and four peak-sun
+hours. A 20\,W panel cannot support a 25\,W rover.}
+\label{tab:battery}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{Average load} & \textbf{Day energy} & \textbf{Deficit} &
+\textbf{Battery needed} & \textbf{18650 cells} \\
+\midrule
+20\,W & 160\,Wh & 104\,Wh & 130\,Wh & 12 \\
+\rowcolor{panel}
+25\,W & 200\,Wh & 144\,Wh & 180\,Wh & 17 \\
+30\,W & 240\,Wh & 184\,Wh & 230\,Wh & 21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:battery} makes the point: at a 25\,W average load the rover
+needs about 180\,Wh of battery --- seventeen 18650 cells, or a 2S8P pack of
+those --- and the 20\,W panel is undersized even before the night.
+
+The conclusions are:
+
+\begin{enumerate}
+\item Either fit a larger panel, or accept a shorter working day.
+\item Or fit a larger battery.
+\item Or reduce the load, which means a cheaper computer --- and the
+Raspberry Pi route at 11.6\,W peak is a genuine option for a prototype whose
+demonstration is navigation rather than perception research.
+\end{enumerate}
+
+\subsection{What changes on the Moon}
+
+On the Moon, the analysis changes in two ways, and a builder must know which
+of them applies.
+
+First, the insolation at the surface is the $1361\cos\theta$ of
+Equation~\ref{eq:irradiance} --- about 20 percent of what a terrestrial
+panel receives at midday, and vastly less at high latitude where
+$\theta$ approaches 90 degrees. A panel that works in a garden does not work
+at the lunar equator at local noon, let alone at the pole.
+
+Second, and in the other direction, a rover at a permanently illuminated
+lunar pole --- one where the sun never sets --- has no night problem at all.
+This is an estimate rather than a cited figure, and it is the reason polar
+missions are attractive: the power problem that dominates an equatorial
+design simply does not exist there.
+
+\begin{keytakeaways}
+\item Prices in electronics move without notice. In 2026 the Jetson Orin Nano
+Super rose from \$249 to \$399 while NVIDIA's own page still said \$249.\cite{voxel51}
+Verify price at a live distributor and check dated news.
+\item A rolling shutter is not acceptable for a stereo rig on a wide
+baseline. The cheap global-shutter alternative is a pair of CSI OV9281
+modules at about \$60, and the convenient one is the OAK-D Pro at \$429.
+\item Never build a stereo pair from Raspberry Pi Camera Module 3s. They
+are rolling-shutter, and the resulting depth error will masquerade as a
+calibration fault.
+\item Torque is not the binding constraint: a 6\,kg rover needs about
+0.32\,N$\cdot$m per wheel on a 15 degree Earth slope, and six times less
+on the Moon. But a hard-floor test understates regolith demand by roughly
+ten times, because bench rolling resistance is 0.02 to 0.05 against about
+0.3 for regolith.
+\item Li-SOCl$_2$ cells are for sensors, not motors: their continuous
+current limit of about 50\,mA cannot drive a wheel.
+\item Every cheap solar charger is 1S only. A 2S to 4S pack needs a real
+BMS\idx{battery management system} with balancing, and that is the hidden cost in a solar rover.
+\item A 20\,W panel does not support a 25\,W rover for eight hours. It
+produces about 56\,Wh per day against a 200\,Wh demand.
+\item Lunar insolation is $1361\cos\theta$\,W/m$^2$ with no atmospheric
+attenuation, which makes equatorial solar power about twenty times worse
+than terrestrial and polar solar power a solved problem.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The manufacturer's page lists the price."} Sometimes it
+lists a price that was current a year ago.
+\item \textbf{"More compute means a better rover."} It means a better
+demo and a worse power budget. The Pi 5 at 11.6\,W peak is a serious
+candidate for a prototype.
+\item \textbf{"A 20\,W solar panel charges a rover."} It charges a
+battery slowly, and only if the rover's average load is under about 7\,W.
+\item \textbf{"Torque is the hard part of a rover."} Torque is arithmetic.
+Traction on regolith is physics, and it is where the ten-fold difference
+between a workshop floor and a simulant bed comes from.
+\end{commonmyths}

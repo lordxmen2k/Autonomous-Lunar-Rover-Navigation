@@ -1,0 +1,336 @@
+% =====================================================================
+%  Chapter 1
+% =====================================================================
+\chapter{The Problem}
+\label{ch:problem}
+
+\begin{epigraph}
+Somewhere on the far side of the Moon, a machine is sitting still. It is not
+broken. It did what it was told.
+\end{epigraph}
+
+A lunar rover is a vehicle that cannot ask for help. That is the whole
+difficulty, and everything else in this book is a consequence of it.
+
+The phrase \emph{autonomous navigation} is used loosely enough to hide several
+different claims. It can mean that a rover can drive from point A to point B
+without a person steering it, which is a solved problem --- Mars rovers have
+done it since 1997. It can mean that a rover can decide \emph{for itself} where
+to go, which is a harder and more interesting claim. Or it can mean that a
+rover can survive without supervision for weeks, through a fourteen-day night,
+on a battery it must budget itself, and that is the claim this book is about.
+
+The distinction matters because the Moon is not a forgiving place to be
+wrong. On Earth, a rover that misjudges a rock can be recovered by a person
+driving to it. On the Moon, a rover that drives into a crater in the far side
+of Mare Orientale may simply be there for ever, and the signal that says so
+takes about 1.3 seconds each way and arrives from a control room that cannot
+see the rock it failed to avoid.
+
+This chapter sets out what autonomy\idx{autonomy} has to mean for a machine with these
+constraints, and why the Moon rather than Mars is the harder place to do it.
+
+\section{The three constraints that make lunar navigation different}
+
+Every planetary rover faces the same three problems: it must see, it must
+decide, and it must move. The Moon makes each of them worse in a specific
+way, and the ways compound.
+
+\subsection{It must see, in a place with no sky}
+
+Earth's sky is a light source as well as a backdrop. Roughly half of the
+illumination on a cloudy day at ground level is diffuse skylight; the shadows
+are soft, the contrast is moderate, and the eye (or a camera) can work in
+almost any light because the illuminant is nearly constant in colour.
+
+The Moon has no atmosphere and therefore no skylight. Illumination is direct
+sunlight, nearly parallel, with a very small solar disc. The consequences are
+severe and they compound. Shadows are black --- not dark, \emph{black}, with
+essentially zero light from any other direction --- and they are cast at a
+sharp angle determined entirely by the sun's elevation. A rock 20 cm across
+casts a shadow many metres long when the sun is 10 degrees above the horizon,
+and that shadow can hide the rock itself entirely while brightening the
+regolith\idx{regolith} beside it. The same terrain that looks flat and benign in an orbital
+image can present the camera with a scene containing a 5:1 illumination ratio
+between a sunlit slope and an adjacent shadowed one, with no gradient
+between them.
+
+This is not a hypothetical. The Mars rovers have spent two decades developing
+workarounds for exactly this problem, in a milder form. On the Moon it is
+worse, and the rover's own shadow is a permanent feature in the image: a
+six-wheeled rocker-bogie casts a large, complex shadow across the ground it is
+about to drive over.
+
+\subsection{It must decide, without knowing where it is}
+
+There is no global navigation satellite system above the Moon. There is no
+magnetic field of useful strength. There is no atmosphere to carry sound. A
+rover's absolute position on the Moon is established only by two things:
+features visible in an orbital image matched against features in the camera,
+or an inertial estimate carried forward from some earlier fix.
+
+Every intermediate position is therefore \emph{relative}, and every relative
+position accumulates error. On Curiosity, visual odometry --- tracking
+terrain features between successive stereo images and solving for the motion
+between them --- is the only system aboard the vehicle that can report
+positional slip\idx{slip}, because wheel odometry alone reports how far the wheels
+turned and not how far the rover actually went. The difference is not
+negligible: the published mission statistics give an \emph{average} rover slip
+of 6.24 percent and a \emph{worst observed} value of 98.7 percent, meaning
+that on the worst drive of the mission, the rover barely moved. The average of
+the per-sol maximum slip was 16.69 percent.
+
+That is the environment in which a planner must make decisions. A cost map\idx{cost map}
+built on a pose estimate that is 17 percent wrong is a cost map of the wrong
+place.
+
+\subsection{It must move, over material that is not sand}
+
+Lunar regolith is not sand, and the distinction is not academic. Sand has a
+manageable shear strength and a well-understood response to a wheel. Lunar
+regolith is a cohesionless but extremely angular, jagged, interlocking
+material, produced by micrometeorite bombardment rather than by weathering.
+It behaves as a frictional material with a well-defined Bekker parameter set,
+and under a wheel it compacts, forms a bow wave, and shears.
+
+The consequences are quantitative. Using the Bekker parameters derived from
+Surveyor and Apollo data and used in the design of the Apollo Lunar Roving
+Vehicle --- cohesive modulus $c \approx 1400\,\mathrm{Pa}$, frictional modulus
+$k_\varphi = 820\,\mathrm{Pa/mm}$, deformation exponent $n = 1$, giving a
+combined modulus $k = (c/b) + k_\varphi \approx 960\,\mathrm{Pa/mm}$ for a
+10 mm wide contact patch --- the Lunar Geotechnical Institute computed that the
+\emph{soil compression alone} for a representative wheel would consume energy
+equivalent to climbing a rigid slope of about 11 degrees. The actual Apollo
+LRV consumed energy equivalent to about 1 degree of slope.
+
+In other words, for the Apollo rover, the regolith cost about ten times what
+the terrain cost. That single number frames the entire energy question in
+this book, and it is the reason the notion of an "efficient route" on the Moon
+has to be defined in joules per metre rather than in metres.
+
+\section{Why a language model cannot drive the rover}
+\label{ch:vla}
+
+The question that usually opens a project like this is whether a language
+model can be the controller. The answer is no, and the reason is a number
+rather than an opinion.
+
+\subsection{The arithmetic of a reflex}
+
+A driving controller is not asked to reason. It is asked to answer, tens of
+times a second, a question of the form \emph{where does the ground go from
+here}, with a metric precision, and to refuse when the answer is that it does
+not go anywhere survivable.
+
+The measured inference rates of the vision-language-action models that are
+currently the strongest candidates make this arithmetic unforgiving. On a\cite{vla2026}
+single RTX 4090 in bfloat16, OpenVLA produces about 6 actions per second,
+and about 4.2 per second on an A100, with one action per call and no
+action chunking. The faster figures in the literature come from models with
+a continuous-action head and a chunking scheme: a flow-matching architecture
+such as $\pi_0$ predicts 50-step chunks, and a distilled variant reports\cite{voxel51}
+roughly 36 Hz on an H100 with TensorRT, or about 12 Hz on a Jetson AGX Thor.
+
+Compare those with the control rate this book is built around. A full-scale
+autonomous racing stack runs its planning and control loop at 50 Hz and its
+state estimation at 125 Hz, with the control loop completing inside a 10\,ms
+cycle. The perception-and-decision latency budget for human-level safety is
+100\,ms end to end.
+
+At 6 Hz, a controller acts once every 167\,ms. On a rover moving at
+0.1\,m/s that is 17\,mm of travel between decisions, which sounds harmless.
+It is not harmless for the case that matters: a decision to stop at the lip of
+a crater is a decision about the next few tens of centimetres, and a
+controller that is late by 67\,ms has already committed.
+
+\subsection{The three things that would have to change}
+
+For a language model to be the reflex controller, three things would have to
+be true simultaneously, and none of them is.
+
+\begin{enumerate}
+\item \textbf{It would have to be fast enough.} The published rates are
+measured on datacenter hardware and are still below the required rate on the
+fastest of them. A model that is too slow to meet the rate is not made fast
+enough by being cleverer; it is made fast enough by being smaller, and a
+small model that is not a language model loses nothing that matters.
+\item \textbf{It would have to be certain.} A language model produces
+tokens, and a token is a coarse instrument for a steering angle. Worse, its
+confidence is not calibrated in the way a control system's has to be, and a
+system whose confidence is poorly calibrated cannot be given a veto.
+\item \textbf{It would have to be trained on the task.} The models that
+are fast enough to be interesting are small, and small models are exactly
+the ones that cannot be taught the task from text and images alone.
+\end{enumerate}
+
+\subsection{Where the language model does belong}
+
+There is a place for a language model in this system, and it is a good one.
+CARLA 1.0 ships \emph{Agentic CARLA}: 64 procedures, vetted by the
+simulator's own team, through which an AI agent can build a server, populate
+a city, mount sensors, write a scenario in which a car cuts in from the
+right, and evaluate an agent on a set of Leaderboard routes.
+
+None of that is driving. All of it is the work of building and running the
+test rig --- the work that is tedious, repetitive, and natural-language
+shaped. That is the division of labour this book keeps throughout: the
+reflex layer is engineering, fast, small, conservative and verifiable; the
+language layer is generative, and it is used where its strengths lie and
+where its latency does not matter.
+
+\begin{deeper}{The 8.3-fold gap, in one line}
+A 50\,Hz control loop and a 6\,Hz inference rate differ by a factor of
+8.3. That is the entire quantitative case against putting a language model
+in the control loop, and no amount of prompting changes it. The interesting
+engineering is therefore not \emph{how to make the language model drive}
+but \emph{how to make the rover decide correctly about terrain that the
+language model never sees}.
+\end{deeper}
+\section{What autonomy must mean here}
+
+Given those constraints, a working definition of lunar autonomy for this book
+is:
+
+\begin{quote}
+\small
+A rover is autonomous when it can be given a destination and a map, and will
+reach that destination without human intervention, while refus\idx{refusal}ing to enter any
+terrain it cannot leave, and while accounting for the energy it spends to get
+there.
+\end{quote}
+
+Three clauses matter, and each one excludes something.
+
+\emph{Without human intervention} excludes the case where a person chooses
+the route and the rover merely follows it. It also excludes the case where a
+person is watching a live feed and deciding when to intervene. The Earth-Moon
+round-trip light time is about 2.6 seconds, and the one-way delay is about
+1.3 seconds; a control decision made on Earth arrives at the rover after it
+has already travelled several metres. Supervision is not control.
+
+\emph{Refusing to enter any terrain it cannot leave} is the clause that
+distinguishes autonomy from merely being capable of driving. A rover that
+approaches a crater rim and stops, having decided it cannot cross, has
+succeeded. A rover that approaches a crater rim and drives over it because its
+cost model underestimated the rim slope has failed, and it will do so again
+on the next crater, because the failure is in the model and not in the
+moment. This is why the crater problem gets a chapter of its own
+(Chapter~\ref{ch:craters}) and why the cost function gets two
+(Chapters~\ref{ch:costmap} and \ref{ch:energy}).
+
+\emph{Accounting for the energy} is what makes the route \emph{efficient}
+rather than merely feasible. A shortest-path planner over a binary traversable
+mask will happily route a rover across a flat, smooth, low-traversability\idx{traversability}
+patch of deep regolith in preference to a longer route over firmer ground,
+because the mask says both are traversable. The energy model in
+Chapter~\ref{ch:energy} is what stops that.
+
+\section{The claim this book makes}
+
+The argument of this book runs as follows.
+
+First, the perceptual problem on the Moon is not primarily a recognition
+problem. It is a \emph{metric} problem: recognising that the thing ahead is
+a rock is comparatively easy, and knowing that it is 40 cm across and
+therefore impassable, rather than 15 cm across and therefore drivable, is
+where the engineering is. Chapter~\ref{ch:metric} develops this.
+
+Second, the architecture that works is not a single model that does
+everything. It is a layered system in which a global planner, a local
+reflex layer, and a state estimator are separately responsible for
+separately-testable properties, and the rover's survival depends on the
+interfaces between those layers being conservative. The Mars Exploration
+Rovers' software --- GESTALT for local planning and Field D* for global
+planning, with a weighted vote between hazard avoidance, steering time and
+goal direction --- is the clearest public description of such a system
+(Chapter~\ref{ch:global}).
+
+Third, the platform choice that a builder actually faces --- wheeled or
+legged --- is decided by measurement, and the measurement favours the wheeled
+rocker-bogie for a prototype and probably for any mission with a power budget
+in the hundreds of watts. Chapter~\ref{ch:platform} makes that case with
+numbers.
+
+Fourth, and finally, a rover that cannot be built cannot be tested, so the
+book ends not with a conclusion but with a parts list, an assembly sequence, a
+wiring scheme, and a test protocol.
+
+\begin{keytakeaways}
+\item Lunar autonomy is not about removing the human; it is about removing
+the human from the loop \emph{inside} the rover's own traverse, because the
+light-time delay\idx{light-time delay} makes remote supervision useless at the scale of a decision.
+\item The Moon is harder than Mars for three compounding reasons: no
+skylight means binary shadows, no GNSS means every pose is relative and every
+relative pose is wrong, and regolith costs roughly ten times what the terrain
+costs in energy.
+\item Slip is the hidden variable in lunar navigation: Curiosity's average
+rover slip was 6.24 percent and its worst was 98.7 percent, and no planner
+can be better than the pose estimate underneath it.
+\item "Autonomous" must include refusing terrain it cannot leave. The
+dangerous failure is not the rover that stops; it is the rover that drives in
+because its cost model was wrong.
+\item Efficiency must be measured in joules per metre. A planner that
+minimises distance over a binary traversability mask is not energy-efficient
+and does not know it.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The Moon is easier than Mars because it has no dust storms or
+weather."} It has no weather, but it has no atmosphere to soften illumination
+and no magnetic field or GNSS to localise it. Dust is worse, not better:
+without an atmosphere to carry it, lunar dust is not dispersed but
+deposited, and it is electrostatically charged.
+\item \textbf{"A rover can always be rescued."} Only if it is within radio
+range of a lander with a spare vehicle. Every crater that traps a rover is a
+crater that is now a permanent feature.
+\item \textbf{"Six wheels means it can climb anything."} Wheels give
+traction and compliance. They do not give adhesion; a slope beyond the
+regolith's angle of repose cannot be climbed at any wheel count.
+\item \textbf{"Simulating it is the same as flying it."} Simulation is
+necessary and it is insufficient, and the gap is largest exactly where the
+risk is: in the model's treatment of terrain that the simulator did not
+contain.
+\end{commonmyths}
+
+\begin{deeper}{Why the light-time argument matters more than it looks}
+The Earth-Moon one-way light time is about 1.3 seconds, computed from the
+mean Earth-Moon distance of roughly 384,400 km and the speed of light. On a
+rover doing 0.1 m/s, that delay is 13 cm of travel. It sounds negligible
+against a metre-scale perception horizon, and it is --- for a straight
+traverse on flat ground with no obstacle.
+
+It is not negligible for the case that matters. If a rover is at the edge of
+a crater and the correct action is to stop, then the rover stops on its own
+judgement; the human watching is informed afterwards. If the rover's local
+reflex layer is designed to defer to a human for ambiguous cases, then every
+ambiguous case becomes a 1.3-second delay followed by a decision made from a
+picture that is now 13 cm out of date, transmitted over a link that may be
+degraded, at a time when the rover's own battery state has moved on. Designing
+for that case means designing the reflex layer to be conservative on its own
+authority, which is the only way the clauses of the definition in
+Section~1.2 can be satisfied simultaneously.
+
+\begin{deeper}{The measured cost of keeping a human in the loop}
+This is not a theoretical concern. NASA measured it.
+
+The VIPER lunar rover was designed to be \emph{teleoperated}: images are
+downlinked, a driver at a centre identifies the hazards and selects the next
+safe waypoint, and commands are uplinked. The rover's top speed is 20\,cm/s.
+The speed range actually used for traverse planning was \textbf{0.7 to\cite{nasa2024viper}
+1.0\,cm/s}.
+
+That is a factor of twenty to thirty, and every one of those cycles is
+spent on the communications link and on a human's reaction time. NASA
+reported the effect directly: the rover was close enough to Earth for
+near-real-time operation with humans in the loop. On the Moon the one-way
+light time is 1.28 seconds. On Mars it is between four and twenty-four
+minutes each way, and the same architecture becomes impossible.
+
+The lesson generalises beyond the Moon. Any architecture that places a
+human in the per-decision loop pays a fixed latency penalty on every
+decision, and the penalty is paid in the currency that matters most, which
+is time in sunlight. The way to avoid paying it is not to make the link
+faster. It is to make fewer decisions per traverse, and to make the ones
+that remain safe on the rover's own authority.
+\end{deeper}
+\end{deeper}\cite{nasa2024viper}

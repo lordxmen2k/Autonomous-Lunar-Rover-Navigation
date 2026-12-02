@@ -1,0 +1,413 @@
+% =====================================================================
+%  Chapter 4
+% =====================================================================
+\chapter{Wheeled or Legged}
+\label{ch:platform}
+
+A builder standing in a workshop with a budget and a weekend faces a decision
+that the literature treats as an open question. Should the rover have wheels,
+or should it have legs?
+
+The honest answer is that for the machine this book describes --- a prototype
+of a few kilograms, built from purchasable parts, meant to demonstrate
+autonomous vision navigation on regolith simulant --- the question resolves
+almost entirely in favour of wheels, and it resolves in favour of wheels on
+the numbers rather than on preference. But the numbers are interesting
+enough, and the engineering behind them general enough, that this chapter
+works through the comparison in full.
+
+\section{The comparison that matters: cost of transport}
+
+The standard way to compare locomoting systems that share no common
+denominator is the \emph{cost of transport\idx{cost of transport}}, defined as
+
+\begin{equation}
+\mathrm{COT} = \frac{P}{m g v},
+\label{eq:cot}
+\end{equation}
+
+where $P$ is the power input to the system, $m$ its mass, $g$ the local
+gravitational acceleration and $v$ its speed. The COT is dimensionless and is
+interpreted directly: a COT of 1 means the system expends exactly the energy
+required to lift its own weight through the distance travelled. Lower is
+better.
+
+The advantage of this measure is that it is gravity-normalised, so a figure
+quoted for a terrestrial robot can be compared against one for a lunar
+machine once the local gravity is accounted for.
+
+\subsection{The measured values}
+
+Table~\ref{tab:cot} collects the COT figures for the systems compared in the
+ETH Zurich analysis of legged\idx{legged locomotion} robots for space exploration, together with
+their masses, maximum speeds and maximum obstacle sizes. The table is the
+single most useful piece of evidence in this chapter, and it deserves to be
+read carefully.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Cost of transport and mobility characteristics for wheeled and legged
+space robots, as compiled by Kolvenbach, Breitenstein, Gehring and Hutter of
+ETH Zurich from published specifications. COT is dimensionless; a lower value
+is more energy-efficient. The wheeled Opportunity and Spirit figure of 1.38 is
+the reference value for a wheeled rover that has actually driven on another
+planet.}
+\label{tab:cot}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{System} & \textbf{Type} & \textbf{Mass} & \textbf{Max speed} &
+\textbf{Max slope} & \textbf{Max obstacle} & \textbf{COT} \\
+ & & \textbf{(kg)} & \textbf{(mm/s)} & \textbf{(deg)} & \textbf{(cm)} & \\
+\midrule
+\rowcolor{panel}
+SpaceClimber & legged & 251 & 125 & $\pm 35$ & 40 & 3.3--6.98  \cite{gianoglou2022} \\
+SCORPION & legged & 11.5 & 300 & 35 & 30 & 3.5--5.68 \\
+CREX & legged & 271 & 120 & 35 & --- & --- \\
+MANTIS & legged & 1091 & --- & --- & --- & --- \\
+ALoF & legged & 151 & --- & 40 & --- & --- \\
+\midrule
+Sojourner & wheeled & 10.5 & 6.7 & --- & 19.5 & 14.58 \\
+\rowcolor{panel}
+Opportunity / Spirit & wheeled & 1651 & 46 & 17 & 25 & \textbf{1.38} \\
+Curiosity & wheeled & 8241 & 40 & --- & 75 & --- \\
+Solero & wheeled & 124 & 500 & 30 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The headline is the last row of the legged block against the Opportunity row.\cite{kolvenbach2017}
+SpaceClimber's COT of 3.3 to 6.98 against Opportunity's 1.38 means that, at
+the same speed, a legged system of the same mass spends between roughly
+2.4 and 5 times the energy per metre.
+
+That is not a small difference. On a solar-powered vehicle with a fixed area
+of array, it is the difference between a traverse of a few hundred metres per
+lunar day and a traverse of a few kilometres.
+
+\subsection{Why the legged systems score badly}
+
+The COT of a legged robot is dominated by three costs that a wheeled robot
+does not pay.
+
+First, \textbf{actuation overhead}. The ETH analysis cites a conclusion that
+76 percent of motors' current in one studied system is lost to Joule heating
+of the motor and dissipation in the electronics, with only the remainder
+converted to mechanical power. A legged robot must hold its own weight
+against gravity at all times through its actuators --- a statically stable
+walker is, in effect, always performing negative work to prevent falling ---
+and that work is dissipated rather than recovered.
+
+Second, \textbf{gait inefficiency}. A wheeled wheel converts rotation into
+traction continuously and passively. A leg converts it into a sequence of
+discrete pushes, and between pushes it must reposition itself. The ETH work
+notes that running gaits with full flight phases become the most efficient
+in reduced gravity --- on the Moon, a legged robot could use a dynamic gait
+that a terrestrial analogue would not --- but this remains a research
+problem, and the table's COT figures reflect the technology as it stood.
+
+Third, \textbf{mechanical and computational complexity}. The same analysis
+observes that legged systems are mechanically complex and that planning the
+walking motion online can be computationally expensive, and notes that in
+contrast there is considerably more experience with wheeled locomotion.
+
+\section{Where legged robots genuinely win}
+
+It would be dishonest to stop the comparison there, because the wheeled
+advantage in energy buys a rover something specific: the ability to refuse
+difficult terrain. The legged advantage is precisely that they need not.
+
+The ETH analysis states the legged advantage in the terms that matter for
+planetary exploration: legged systems can freely place their feet, and in so
+doing minimise slip and maximise stability; they can walk omnidirectionally
+and turn on the spot; and they can overcome obstacles of up to 35 cm, with
+at least the robot's own height possible.
+
+NASA's rover mobility best-practices document makes the complementary point
+from the wheeled side: for large rocks, a vehicle's qualifier for success is
+usually binary --- it can traverse the rock or it cannot. A legged robot
+turns that binary into something with more outcomes, because it can step over
+an obstacle rather than climbing it.
+
+\subsection{The crater problem, stated honestly}
+
+This is where the comparison becomes genuinely interesting for the
+application, and where it is often overstated in both directions.
+
+The famous case is the Opportunity rover in Eagle Crater in 2004, and it
+is worth getting the attribution right, because it is frequently
+misremembered. Opportunity drove into a crater about 20\,m across near its
+landing site in Meridiani Planum, and spent about seven weeks failing to
+climb out: the drives up the far wall achieved roughly 100 percent slip over
+a 12.5\,m segment, and on one attempt the rover finished oriented some 45
+degrees off the uphill direction. It climbed out on 22 March 2004 and went
+on to traverse more than 45 kilometres before the mission ended in 2018,
+silenced by a planet-encircling dust storm.
+
+The second, separate case is Spirit, which is the one usually confused with
+it. Spirit summited Husband Hill in September 2005 and was immobilised
+months later, on 1 May 2009, in soft soil at a location called Troy, where
+NASA reported that its wheels were unable to generate traction. Spirit's
+final resting place on the ridge became a memorial.
+
+Two qualifications are needed for the argument of this book.
+
+The first is that Opportunity's problem was not primarily a wheel problem.
+The crater it entered had a rim of soft, fine-grained material with a gentle
+slope --- not a vertical wall. The rover was not defeated by the geometry so
+much as by the fact that its wheels could not find purchase in loose material
+at a low traction angle. A legged robot with compliant feet and active force
+control could indeed have done better. The episode is a genuine argument for
+legged mobility in soft-slope terrain.
+
+The second qualification is the one this book cares about more. Opportunity
+drove into the crater. A rover with a good perception and planning stack
+does not. The crater was visible from the ridge above it, in imagery taken
+before the descent, and it was in the area the rover was directed to explore.
+The failure was not a failure of mobility. It was a failure of perception
+and planning that the mobility system could not recover from.
+
+A modern and better-documented case is Perseverance\idx{Perseverance}'s climb out of Jezero
+Crater, completed on 14 December 2024 after several attempts. It was the
+first autonomous navigation on slopes greater than 20 degrees, and the
+attempt that succeeded involved about 94 percent slip at roughly 20
+degrees --- a number that is a direct measurement of how much traction a
+wheeled rover has on a soft Martian slope, and which is a fair proxy for
+the lunar case.
+
+\begin{deeper}{The argument this book is actually making}
+The choice between wheeled and legged is usually presented as: wheeled rovers
+cannot go where legged robots can go, therefore legged robots are needed for
+hard terrain.
+
+The inverse framing is more useful and more accurate. A legged robot's
+advantage is that it can handle terrain that a wheeled robot cannot. A
+wheeled robot's advantage is that it can go where it can see, cheaply and
+reliably, for a fraction of the energy.
+
+If the perception and planning stack is good, the set of terrain a wheeled
+rover actually needs to handle is much smaller than the set it could
+physically attempt --- because the rover refuses the terrain it cannot leave.
+Legged mobility is then bought to solve a problem that better perception
+solves more cheaply, and the rover's energy budget is spent on a capability
+it will rarely use.
+
+This is not an argument that legged robots are useless. It is an argument
+about which problem to solve first, and about what a prototype with a
+$1{,}500$ budget and a weekend should attempt to demonstrate.
+\end{deeper}
+
+\section{The machines that have actually flown}
+
+The comparison above is between systems, but the decision a builder faces is
+between machines. Table~\ref{tab:missions} collects the specifications of the
+rovers that have flown or are in development, so that the abstract numbers
+have something concrete behind them.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Lunar and planetary rover specifications. Every lunar rover that has
+operated on the surface is wheeled; no legged rover has yet operated on the
+Moon. Sources are the mission pages and the primary papers cited in the
+source ledger.}
+\label{tab:missions}
+\begin{tabular}{lrrll}
+\toprule
+\textbf{Rover} & \textbf{Mass} & \textbf{Power} & \textbf{Running gear} &
+\textbf{Notes} \\
+\midrule
+\rowcolor{panel}
+Apollo LRV & 790\,kg & Ag--Zn, 36\,V & 4 wheels, wire mesh & 13\,km/h; crew-driven \\
+Yutu-2 & 135\,kg & Solar + heaters & 6 wheels, rocker-bogie & 20\,deg; 200\,mm obstacle \\
+Pragyan & 27\,kg & 50\,W solar & 6 wheels & 1\,cm/s; 500\,m traverse \\
+VIPER & 430\,kg & Solar, 450\,W peak & 4 wheels, 3 actuators/corner & Teleoperated; 20\,cm/s  \cite{nasa2025viper} \\
+\rowcolor{panel}
+Perseverance & 1{,}025\,kg & MMRTG, $\sim$110\,W & 6 wheels, rocker-bogie & 52.5\,cm wheels; AutoNav \\
+Curiosity & 899\,kg & MMRTG & 6 wheels, rocker-bogie & 17 cameras \\
+ExoMars RF & 310\,kg & Solar + RHU & 6 wheels, wheel-walking & Launch 2028, land 2030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two rows of that table carry the argument of this chapter.
+
+The first is that \emph{every} rover that has operated on the lunar surface
+is wheeled. The Apollo LRV\idx{Apollo Lunar Roving Vehicle} had four wheels and a woven-wire mesh tyre. Yutu-2\idx{Yutu-2}
+has six wheels on a rocker-bogie\idx{rocker-bogie} and has been driving on the lunar farside
+since January 2019. The legged machines --- SpaceClimber, SCORPION, CREX,
+MANTIS, ALoF --- are all Earth-side laboratory systems. The ExoMars\idx{ExoMars} rover,
+which will bring wheel-walking to the lunar surface in the 2030s, is still
+wheeled.
+
+The second is the last row. ExoMars's rover has six wheels on
+independently pivoted bogies and can \emph{walk} its wheels --- lifting
+individual wheels over obstacles in the manner of a legged machine. It is
+the most interesting middle path available, and it is a good answer to the
+question this chapter asks. It is also a machine that will not fly before
+2030, and its cost of transport has not been measured in flight.
+
+For a prototype, that comparison is not close.
+
+\section{What the comparison says about flight heritage}
+
+There is a simpler argument, and it is not a scientific one, but it is
+decisive for a prototype.
+
+Every robot that has driven on the Moon has been wheeled. The Apollo Lunar
+Roving Vehicle had four wheels and a simple suspension. Lunokhod 1 and 2 had
+eight wheels. The Chinese Yutu and Yutu-2 rovers have six wheels on a
+rocker-bogie suspension, and Yutu-2 has been operating on the lunar farside
+since 2019, surviving the fourteen-day night in deep shadow.
+
+There is no lunar legged rover. There are legged robots designed for planetary
+surface work --- SpaceClimber, SCORPION, CREX, MANTIS, ALoF, and the ETH
+SpaceBok\idx{SpaceBok} concept for a lunar hopper --- but they are laboratory machines and
+prototypes, not flight hardware.
+
+For a prototype, this asymmetry is decisive in a way that it is not for a
+flight project, because a flight project can afford to solve problems that a
+prototype cannot. Designing a legged rover for the Moon means designing a
+legged rover: a six- or eight-degree-of-freedom machine with a gait
+controller, a foothold planner, a whole-body control stack, and a power
+budget dominated by holding the robot up. Designing a wheeled rover with a
+rocker-bogie means designing a rocker-bogie: a linkage, six motors, and an
+encoder.
+
+\section{The decision}
+
+For the machine this book specifies, the choice is a six-wheel rocker-bogie,
+and the reasoning is in four parts.
+
+\begin{enumerate}
+\item \textbf{Energy.} The wheeled reference COT is 1.38 against 3.3--6.98
+for legged systems. On a solar-powered machine with a small array, this is
+the difference between metres and kilometres per day.
+\item \textbf{Complexity.} The wheeled machine has six motors and a
+mechanical linkage. The legged machine has eight to twelve actuated joints, a
+gait controller, a foothold planner and a whole-body controller. For a
+prototype that must be debuggable by one person, this is not a marginal
+difference.
+\item \textbf{Testability.} A rocker-bogie can be tested on a table with
+regolith simulant in a bucket. A legged robot's gait cannot be tested without
+a test rig designed for the purpose, because a falling robot is not a
+recoverable test failure.
+\item \textbf{The application.} The rover's task is to be \emph{told where
+to go} and to get there along an efficient route while avoiding obstacles. It
+is a traversal task on terrain the rover can mostly handle, and the
+interesting difficulty is in the seeing and the deciding, not in the
+climbing.
+\end{enumerate}
+
+\begin{deeper}{Where the decision would flip}
+Three circumstances would reverse it, and a builder should know them.
+
+\textbf{The terrain contains obstacles the rover cannot avoid.} If the
+mission is to cross a boulder field rather than to traverse a plain, or if
+the crater density at the site is high enough that avoidance is not
+possible, then the legged advantage in obstacle surmounting becomes
+decisive. The ETH analysis gives legged systems a 30 to 40 cm obstacle
+capability against a wheeled 20 to 25 cm for the MER-class vehicles.
+
+\textbf{The ground is too soft for wheels.} The soft-patch analysis in
+Chapter~\ref{ch:terrain} notes that at the 95th-percentile softness the
+soil cannot support the wheel and load combination for any practical wheel
+stiffness. If the site is such a patch, the answer is not a legged robot but
+a lighter vehicle or a different design; a legged robot standing on the same
+patch has the same problem, because it also loads the ground.
+
+\begin{deeper}{A legged alternative worth knowing about}
+The ETH Zurich group that produced the cost-of-transport comparison also
+developed \textbf{SpaceBok}, a small-legged planetary rover with passive
+adaptive feet. The feet are compliant planar pads --- 110\,cm$^2$ each ---
+fitted with 12\,mm grousers, and the adaptation increases traction by
+between 22 and 66 percent relative to a rigid foot. The system was
+demonstrated in both static and dynamic locomotion on slopes of about
+25 degrees on a Mars-analogue terrain.
+
+This is the strongest published case for legged planetary mobility, and it
+is worth noting what it is: a \emph{small} robot, with a specific
+engineering answer to the slip problem, tested on an analogue terrain at
+modest slope. It is not a demonstration that a legged rover can replace a
+wheeled one for a surface mission, and it is not a claim about power
+efficiency, where the cost-of-transport comparison in Table~\ref{tab:cot}
+is decisive.
+\end{deeper}
+
+\textbf{The mission is a hopper rather than a rover.} ETH's SpaceBok work
+and the Apollo LM's ascent stage used ballistic hopping, which is a
+different machine entirely: it trades mobility for simplicity, since there
+is no wheel to slip and no linkage to articulate.
+\end{deeper}
+
+\section{What the chosen platform inherits}
+
+Choosing the rocker-bogie means inheriting a design that has been refined over
+fifty years of Mars exploration, and it is worth knowing what it actually
+buys.
+
+Curiosity\idx{Curiosity}'s flight software documentation describes the mechanism. The rocker
+arm rotates about the differential pivot, and the bogie arm rotates about the
+bogie pivot. Resolvers measure the bogie and differential angles at 64\,Hz. A
+differential angle increases when the corresponding front wheel is climbing and
+decreases when it is descending; a bogie angle increases when the
+corresponding middle wheel is climbing or the rear wheel is descending. A
+differential bar across the top of the rover body connects the left and right
+rocker arms through short links, constraining the left and right differential
+angles to have the same magnitude but opposite sign.
+
+The benefit of that mechanism, in the documentation's own terms, is the
+rocker-bogie's ability to keep the tilt angle of the rover body low when
+wheels encounter tall terrain features, reducing the risk of tip-over.
+
+That is a subtle and important point, and it is the real reason the
+rocker-bogie exists. It is not primarily about traction. It is about
+maintaining six points of contact while the body stays level, so that the
+cameras --- which are mounted on the body --- keep seeing the world from a
+stable orientation. A rover whose body pitches as it climbs a rock has a
+camera whose optical axis swings, and a stereo pair whose baseline changes
+orientation relative to the ground.
+
+Chapter~\ref{ch:chassis} takes the mechanism apart and specifies it for a
+prototype.
+
+\begin{keytakeaways}
+\item Cost of transport, $\mathrm{COT} = P/(mgv)$, is the right measure for
+comparing locomotion systems that share no common denominator. It is
+gravity-normalised, so terrestrial and lunar figures are comparable.
+\item The measured COT for Opportunity and Spirit is 1.38; for the legged
+systems in the same study it is 3.3 to 6.98. At equal mass and speed, the
+legged systems spend between 2.4 and 5 times the energy per metre.
+\item Roughly 76 percent of a studied legged system's motor current is
+dissipated as heat rather than converted to mechanical power, and holding
+the body against gravity is work that a wheeled robot never has to do.
+\item Legged systems can surmount obstacles of 30 to 40 cm against 20 to
+25\,cm for MER-class wheeled vehicles, and can place their feet
+adaptively. This is a real advantage and it is decisive in boulder fields.
+\item Spirit's loss in Eagle Crater was a perception and planning failure
+before it was a mobility failure. A rover that refuses the crater it cannot
+leave does not need legged mobility for that case.
+\item Every robot that has driven on the Moon has been wheeled. For a
+prototype, that asymmetry plus the energy advantage makes the six-wheel
+rocker-bogie the correct choice.
+\item The rocker-bogie exists to keep the \emph{body} level and six wheels
+in contact, so that the body-mounted cameras keep a stable view. It is a
+perception subsystem as much as a mobility subsystem.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"Legged is needed because the Moon has craters."} Craters
+are avoided, not climbed, provided the rover can see them. The hard case is a
+crater it cannot see, which is a perception problem.
+\item \textbf{"The Spirit rover proves wheeled rovers get stuck in
+craters."} Spirit drove into one; it did not fail to escape a crater it had
+correctly identified and chosen to enter. That is a different failure and it
+belongs to a different chapter.
+\item \textbf{"Higher COT just means it moves slower."} COT is energy per
+distance at a given speed. A slower legged robot spends less power but
+covers less ground per day, and on a solar-powered vehicle the binding
+constraint is energy per day, not watts.
+\item \textbf{"The rocker-bogie is about traction."} It is about keeping
+the body level and the wheels in contact. Traction comes from the grousers
+and the wheel design.
+\end{commonmyths}

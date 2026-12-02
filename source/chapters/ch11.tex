@@ -1,0 +1,356 @@
+% =====================================================================
+%  Chapter 11
+% =====================================================================
+\chapter{Energy, and What Makes a Route Efficient}
+\label{ch:energy}
+
+"Take the most efficient route" is the instruction that defines this book's
+central problem. It sounds like a matter of preference --- surely the shortest
+path? --- and it is not. On the Moon the shortest path and the most efficient
+path are different paths, and the difference can be large enough to decide
+whether a rover reaches its goal before its battery dies.
+
+This chapter builds the energy model from the ground up, derives the
+efficiency metric, and shows how it changes the route.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_energy.pdf}
+  \caption{The decomposition of the energy expended along a route. On the
+  Moon the grade term\idx{grade term} falls by a factor of six relative to Earth while the
+  soil term is essentially unchanged, so the ground dominates.}
+  \label{fig:energy}
+\end{figure}
+
+\section{Three ways a route can be inefficient}
+
+A rover's energy expenditure along a path decomposes into three terms:
+
+\begin{equation}
+E = E_{grade} + E_{soil} + E_{slip\idx{slip}},
+\label{eq:ethree}
+\end{equation}
+
+and each behaves differently under planning.
+
+\subsection{The grade term}
+
+Lifting the rover's own mass up a slope costs
+
+\begin{equation}
+E_{grade} = m g \int \sin\alpha(\mathbf{x}) \; \mathrm{d}s ,
+\label{eq:egrade}
+\end{equation}
+
+where $\alpha$ is the slope angle along the path. This is the term that
+route optimisation acts on most directly: a route that trades distance for
+flatness can be cheaper, and on the Moon the exchange rate depends on the
+local gravity, which is one sixth of Earth's.
+
+\subsection{The soil term}
+
+Deforming the regolith costs energy, and Chapter~\ref{ch:terrain} showed how
+large this is. The work done against the rolling resistance\idx{rolling resistance} of
+Equation~\ref{eq:rolling} over a path is
+
+\begin{equation}
+E_{soil} = \int R(\mathbf{x}) \; \mathrm{d}s ,
+\label{eq:esoil}
+\end{equation}
+
+and $R$ depends on the load, the wheel geometry, and --- critically --- on the
+soil's strength at that location.
+
+\subsection{The slip term}
+
+Traction work is not the same as the work against resistance. When a wheel
+slips, the energy that should have moved the rover is dissipated in shearing
+the soil. The relationship is captured by the drawbar pull efficiency\idx{drawbar pull efficiency}
+$\eta_{dp}$, the ratio of the useful work to the work done at the wheels, and
+the slip term is
+
+\begin{equation}
+E_{slip} = \frac{E_{road}}{\eta_{dp}} - E_{road},
+\label{eq:eslip}
+\end{equation}
+
+where $E_{road}$ is the energy that would be needed on a rigid surface.
+
+This term is the reason a soft patch is expensive rather than merely
+different. It also makes the cost map of Chapter~\ref{ch:costmap}
+self-referential in a useful way: the slip a wheel experiences is a
+\emph{measurement} of the soil's strength, so the cost map can be updated
+from the rover's own motion.
+
+\section{The metric: energy per unit weight per unit distance}
+
+The number to optimise is the \emph{specific energy\idx{specific energy}} of the traverse\idx{traverse}, energy
+per unit mass per unit distance. The Apollo Lunar Roving Vehicle study\cite{apolloLRV}
+expresses it as
+
+\begin{equation}
+e_{road} = \frac{E}{m \cdot d} \quad [\mathrm{Wh/(kg\,km)}],
+\label{eq:specenergy}
+\end{equation}
+
+and the reference figure for the LRV, from the minimum locomotion energy
+requirement, is 0.08\,Wh per kilogram per kilometre.
+
+That figure is consistent with what the Apollo Lunar Roving Vehicle actually
+achieved on the Moon: 35 to 56 watt-hours per kilometre of traverse, which
+for a gross mass of about 790\,kg is 0.05 to 0.08\,Wh per kilogram per
+kilometre. The LRV was not an efficient vehicle by modern standards, but it
+was measured against real regolith over real distances, and it remains the
+best available reference point for a wheeled vehicle on the Moon.
+
+This is a natural metric for several reasons. It is dimensionless under the
+choice of unit, so it compares vehicles of different masses. It is
+proportional to the cost of transport\idx{cost of transport} of Equation~\ref{eq:cot}, so it
+connects directly to the platform comparison of Chapter~\ref{ch:platform}.
+And it is the quantity that a power budget converts into a distance: a rover
+drawing $P$ watts covers $d = P/(m e_{road})$ kilometres per unit time.
+
+\subsection{Two companions to the metric}
+
+Two further quantities appear in the rover literature and are worth defining
+precisely, because they are easy to confuse with the one above and because
+the published record contains figures that use each of them.
+
+\textbf{Power normalised by weight and speed,}
+
+\begin{equation}
+PN = \frac{P}{W v} \quad \text{or} \quad \frac{E}{W d},
+\label{eq:pn}
+\end{equation}
+
+which is the specific energy of Equation~\ref{eq:specenergy} with the weight
+in newtons, and which is numerically the cost of transport of
+Equation~\ref{eq:cot}.
+
+\textbf{Drawbar pull efficiency,}
+
+\begin{equation}
+\eta = \frac{F_{DP} \, v}{P},
+\label{eq:eta}
+\end{equation}
+
+the ratio of the useful work delivered at the drawbar to the power delivered
+to the wheels.
+
+A caution about a unit convention that recurs in the older literature: a
+\emph{specific energy} quoted in joules per cubic metre refers to the
+energy per unit of soil volume displaced, which measures how hard the soil
+is to work, not how expensive the traverse is. The two are related through
+the soil model of Chapter~\ref{ch:terrain}, but they are not
+interchangeable, and a route cost computed in one cannot be compared with a
+route cost computed in the other. The metrics in
+Equations~\ref{eq:specenergy} and~\ref{eq:pn} are the ones that belong in a
+power budget.
+
+\subsection{The other two objectives}
+
+Distance and time are the other two objectives that appear in the
+autonomous-racing literature, where all three are treated explicitly: the
+SEXTANT work on planetary exploration formulated the trade-off between
+minimising distance, minimising time, and minimising energy, and the
+published result is that the three objectives are not the same route and
+that the choice among them is a mission decision rather than a technical
+one.
+
+For a lunar rover with a power budget, energy is normally the binding
+objective, because the rover cannot go faster than it can afford. Time
+becomes the objective when the mission is driven by a lighting window, and
+distance becomes it when the mission is driven by a traverse budget in
+metres.
+
+\subsection{Why the Moon's gravity changes the answer}
+
+On the Moon, $g = 1.62$\,m/s$^2$. Two consequences follow.
+
+The grade term falls by a factor of six relative to Earth for the same slope,
+so climbing is comparatively cheap --- which means that on the Moon, unlike
+on Earth, \emph{slopes are cheaper than distance}. A route that goes around
+a hill rather than over it saves far less than it costs in extra distance.
+
+Meanwhile the soil term is unaffected by gravity, because it depends on the
+normal load and the soil's strength, and the normal load depends on the mass
+rather than on $g$. (It does affect the frictional strength of the soil, but
+the dominant first-order effect is that the load is unchanged while the
+gravitational resistance vanishes.)
+
+So on the Moon the balance between the two terms is different from Earth's,
+and a planner calibrated with intuition from Earth will be wrong in a
+specific and predictable direction: it will under-value flat routes and
+over-value short ones.
+
+\subsection{Energy that depends on the time of day}
+
+There is one further dependence that a lunar planner must carry and that
+does not exist on Mars: the route must be \emph{illuminated when the rover
+arrives}, not merely illuminated on the map.
+
+The canonical treatment is the energy-aware planner of Otten and colleagues,\cite{bekker1969}
+which takes a SPICE ephemeris model and ray-traced shadow computations over a
+LOLA/LROC elevation model, and then performs a connected-component analysis
+over the space of position \emph{and time}, so that the route is illuminated
+at every point along the traverse rather than in a static snapshot.
+
+The consequence for a planner is that a route is no longer a curve in the
+plane but a curve in space-time, and that a route which is cheap in
+distance may be impossible if it crosses into shadow before the rover can
+reach it. For a rover with a fourteen-day night, that constraint is not a
+detail; at a pole in a permanently shadowed region it is the whole problem.
+
+\begin{deeper}{Why this matters for the prototype specifically}
+An Earth robot programmed to prefer flat ground over short distances will
+behave on the Moon in a way that looks irrational to its operator, and the
+operator will conclude the planner is broken.
+
+The lunar numbers make the point concrete. Consider a 20\,kg rover, a
+specific energy of 0.08\,Wh/(kg\,km), and a mean power draw of 25\,W.
+The distance covered per hour is
+
+\begin{equation}
+d = \frac{P}{m \, e_{road}} = \frac{25}{20 \times 0.08} \approx 15.6
+\;\mathrm{km/h},
+\end{equation}
+
+which is far faster than the rover would actually travel, because the figure
+assumes hard ground and negligible slip. On regolith simulant, with slip and
+with the soil term from Chapter~\ref{ch:terrain}, the effective figure is
+perhaps a tenth of that --- and of the energy that remains, the grade term is
+a minor component.
+
+The practical rule that follows: on the Moon, \textbf{improving the ground is
+worth more than improving the route}, and among route choices, \textbf{avoid
+the terrain that is soft and rough before you avoid the terrain that is
+steep}.
+\end{deeper}
+
+\section{Building the energy into the cost function}
+
+With $e_{road}$ defined, the terrain cost of Equation~\ref{eq:cost} can be
+written in physically meaningful units. The cost per unit length of a cell is
+
+\begin{equation}
+c(\mathbf{x}) = m \cdot e_{road}(\mathbf{x}) + \lambda \cdot
+\mathrm{risk}(\mathbf{x}),
+\label{eq:ecell}
+\end{equation}
+
+with $e_{road}$ in joules per kilogram per metre and $\lambda$ a weight on a
+dimensionless risk term.
+
+Three things make $e_{road}$ a function of position rather than a constant.
+
+\subsection{It depends on the soil}
+
+The rolling resistance from Equation~\ref{eq:rolling} depends on the
+sinkage, which depends on the soil's Bekker\idx{Bekker parameters} parameters. Where the soil is
+firm --- as it is in a crater's ejecta blanket or in a sintered surface ---
+$e_{road}$ is low. Where it is soft, $e_{road}$ is high.
+
+This is measurable in flight. The slip statistics of Chapter~\ref{ch:state}
+are precisely a measurement of the soil, and a navigation system that
+attributes slip to a particular place on the map can build a map of the
+ground's strength.
+
+\subsection{It depends on the slope}
+
+Adding the grade term gives
+
+\begin{equation}
+e_{road}(\mathbf{x}) = \frac{E_{road} + E_{grade}}{m \, d}
+\label{eq:eroad}
+\end{equation}
+
+and on the Moon the second term is small, so $e_{road}$ is dominated by the
+soil.
+
+\subsection{It depends on the rover's own behaviour}
+
+A rover that drives faster slips more; a rover that slows to cross a rough
+patch spends more time but less energy per metre, because the tractive
+efficiency is better at lower slip. The optimal speed is therefore not the
+maximum speed, and finding it is a local decision made by the local planner
+rather than a global one.
+
+\section{What the route looks like when energy is the objective}
+
+Three qualitative changes follow from minimising energy rather than distance,
+and all three are testable against a distance-minimising baseline.
+
+\subsection{Routes get longer}
+
+A path that detours around a soft patch is longer and cheaper. On the Moon
+the detour is worth it if the soft patch is soft enough, and the threshold
+depends on the soil, not on the slope.
+
+\subsection{Routes avoid rough ground more than steep ground}
+
+Because the soil term dominates, a route that prefers a longer path over
+firm ground beats one that takes the direct line. This is the opposite of
+the intuition carried over from Earth, where a slope looks like an obstacle
+and a flat patch looks like easy going.
+
+\subsection{Routes become state-dependent}
+
+The optimal route depends on the rover's mass, its wheel loading and its
+battery state --- because the marginal energy of a soft patch depends on the
+load. A route planned by a rover carrying a full science payload differs
+from the same route planned by a rover that has dropped a sample.
+
+This last point is genuinely important and it is often missed. The cost map
+is not a property of the terrain. It is a property of the terrain and the
+vehicle, and the vehicle's state changes during the mission.
+
+\section{Comparing routes fairly}
+
+When a planner returns two candidate routes, the comparison must be on the
+same basis. The discipline is:
+
+\begin{enumerate}
+\item Compute both routes' length, mean slope, mean roughness, and estimated
+slip, from the same cost map and at the same resolution.
+\item Compute the specific energy of each from Equation~\ref{eq:eroad},
+including the grade term with the correct lunar $g$.
+\item Compute the time from the power draw and the distance.
+\item Compare on energy, then on time, and report the margin.
+\end{enumerate}
+
+Step 4 matters because the margin is usually small, and a system that
+reports a route without its margin gives the reader no way to judge whether
+the choice was meaningful or noise.
+
+\begin{keytakeaways}
+\item Energy decomposes into a grade term, a soil term and a slip term, and
+on the Moon the grade term is the smallest of the three.
+\item The right metric is specific energy, energy per unit mass per unit
+distance, in Wh/(kg\,km). The Apollo LRV's reference figure is
+0.08\,Wh/(kg\,km).
+\item Lunar gravity reduces the grade term by a factor of six relative to
+Earth while leaving the soil term nearly unchanged, so on the Moon a planner
+optimised on Earth will under-value flat routes and over-value short ones.
+\item Specific energy is a function of position because the soil is not
+uniform, and it is also a function of the vehicle's state, so the cost map
+belongs to the rover and not to the Moon.
+\item The dominant lever is the ground, not the gradient: improving the
+surface the rover drives on is worth more than shortening the route.
+\item Route comparisons must be reported with a margin, because the
+differences are usually small.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The shortest path is the efficient path."} On the Moon the
+shortest path is the path over the worst ground, because the soil term
+dominates and soil is not distributed evenly.
+\item \textbf{"Energy is dominated by climbing."} On the Moon, climbing is
+cheap --- six times cheaper than on Earth in the same slope --- while soil
+deformation costs what it costs. The dominant term is the one that Earth-
+calibrated intuition will tell you to ignore.
+\item \textbf{"A route plan is a property of the map."} It is a property
+of the map and the rover's state, including its mass and its battery.
+\item \textbf{"Driving slower wastes power."} Driving slower at lower slip
+wastes \emph{time}, and generally wastes less energy, because tractive
+efficiency improves as slip falls.
+\end{commonmyths}\cite{apolloLRV}

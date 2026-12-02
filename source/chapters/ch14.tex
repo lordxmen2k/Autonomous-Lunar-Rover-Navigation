@@ -1,0 +1,294 @@
+% =====================================================================
+%  Chapter 14
+% =====================================================================
+\chapter{The Chassis}
+\label{ch:chassis}
+
+The chassis\idx{chassis} decides what the rover can do. It sets the wheel diameter\idx{wheel diameter}, and
+therefore the step height the rover can climb; the wheelbase, and therefore
+the pit depth it can cross; the track width, and therefore its stability; and
+the camera geometry, and therefore the accuracy of every measurement in the
+stack. This chapter specifies it.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_rocker.pdf}
+  \caption{The rocker-bogie suspension, in side view. The rocker pivots on
+  the differential\idx{differential}, carries the front wheel at its forward end and the bogie\idx{bogie}
+  at its rearward end; the bogie carries the middle and rear wheels. The
+  differential constrains the left and right rockers to tilt by equal and
+  opposite angles, so the body stays level while all six wheels remain in
+  contact.}
+  \label{fig:rocker}
+\end{figure}
+
+\section{The rocker-bogie, and what each part does}
+
+The rocker-bogie\idx{rocker-bogie} suspension\idx{suspension}, used on every NASA Mars rover and on Yutu-2, has\cite{zhang2024yutu}
+three elements and one constraint.
+
+\subsection{The rocker}
+
+Each side of the rover carries a rocker: a rigid arm pivoting on the
+chassis. The rocker carries the front wheel at its forward end and the bogie
+at its rearward end.
+
+\subsection{The bogie}
+
+The bogie carries the middle and rear wheels and pivots relative to the
+rocker. It is what allows a wheel to move up or down over an obstacle
+without forcing the whole side of the rover to follow.
+
+\subsection{The differential}
+
+A bar across the top of the rover body connects the left and right rocker
+arms through short links. This constrains the two differential angles to
+have the same magnitude but opposite sign, so when the left rocker pitches up
+the right pitches down, and the body stays level.
+
+Curiosity's flight software measures the bogie and differential angles with\cite{mittlefehldt2025}
+resolvers at 64\,Hz. A differential angle increases when the corresponding
+front wheel is climbing and decreases when it is descending; a bogie angle
+increases when the middle wheel is climbing or the rear wheel is descending.
+
+\subsection{Why the body staying level matters}
+
+The mobility literature treats the rocker-bogie's benefit as keeping the tilt
+angle of the rover body low when the wheels encounter tall terrain features,
+reducing the risk of tip-over. That is true and important.
+
+But for an \emph{autonomous vision} rover there is a second reason, and it
+may be the more important one. The cameras are mounted on the body. If the
+body pitches as the rover climbs a rock, the camera's optical axis swings and
+the stereo baseline changes orientation relative to the ground.
+
+Stereo matching does not strictly require the baseline to be level --- the
+rectification handles a fixed misalignment --- but a \emph{changing}
+misalignment changes the rectification, and the epipolar geometry that the
+matching relies on is only valid if the rectification is current.
+
+A body that stays level keeps the epipolar lines where they were when the
+rectification was computed. A body that pitches invalidates the geometry
+between frames, and visual odometry --- which matches between frames ---
+degrades correspondingly.
+
+\begin{deeper}{The suspension is a perception component}
+This point is worth stating as a design rule, because it is the kind of thing
+that gets lost when a mechanical subsystem and a perception subsystem are
+developed by different people.
+
+\textbf{Rule.} The camera mount must be mechanically referenced to the
+\emph{wheel contact plane}, not to the body, and the body attitude must be
+held within a bound that the stereo rectification can absorb.
+
+In practice this means: mount the cameras on the body, because the body is
+what carries the compute and the power; but make the body's attitude
+controlled by the suspension, so that it does not tilt much; and calibrate
+the rectification against the \emph{measured} differential and bogie angles,
+so that when the body does pitch, the rectification can be corrected for it.
+
+Curiosity does the second of these --- the resolvers measure the angles at
+64\,Hz --- and it is why its stereo pipeline can operate on a rocking body
+and still produce a good elevation map.
+
+For a prototype, the same principle argues for a six-wheel rocker-bogie over
+a four-wheel fixed-chassis design, even though the four-wheel version is
+simpler to build: the suspension keeps the camera view stable, and a stable
+camera view is worth more to the autonomy stack than the simplicity is worth
+to the builder.
+\end{deeper}
+
+\section{Proportioning the rover}
+
+The rover's proportions follow from its wheels, and its wheels follow from
+the terrain.
+
+\subsection{Choosing the wheel diameter}
+
+The wheel diameter $d$ sets the step limit at roughly $0.25 d$ (half the
+wheel radius) and the pit limit at roughly the same. Published mission values
+for comparison: Yutu-2 has a wheel diameter of 0.30\,m and a published
+climbable obstacle of 200\,mm, which is 0.67 of the radius, and a maximum
+climbable slope of 20 degrees. Perseverance's wheels are 52.6\,cm in
+diameter, against 50.8\,cm for Curiosity's.
+
+For a prototype, the tension is direct. A larger wheel climbs more and
+crosses more, but it needs more torque, it is heavier, it needs more ground
+clearance\idx{ground clearance}, and it makes the rover bigger, and the cost of a rover scales with
+its size in every direction.
+
+The recommendation is \textbf{not the smallest wheel that fits}. A
+160\,mm wheel gives a step limit of about 40\,mm, which means the rover
+must refuse a large fraction of the rocks it will meet --- and a rover that
+refuses most of what it sees is not demonstrating navigation so much as
+demonstrating caution. A 200 to 250\,mm wheel gives a step limit of 50 to
+60\,mm, which is more representative, at the cost of more torque and a
+larger, heavier machine.
+
+\subsection{Wheelbase and track width}
+
+The wheelbase $L$ sets how much the rover's pitch changes when a wheel
+climbs an obstacle. The track width $W$ sets the stability against
+tipping, with a rule of thumb that $W \gtrsim L$ gives a comfortable margin.
+
+Yutu-2 publishes a wheelbase of 600\,mm and a track of 950\,mm --- a track
+1.6 times the wheelbase. That ratio is a useful target for a prototype,
+because it gives a comfortable stability margin without a proportionally
+wide chassis.
+
+\subsection{Ground clearance}
+
+The belly clearance must exceed the depth of the pits the rover expects to
+cross without getting stuck, and must be large enough that the chassis does
+not touch the ground when the rocker-bogie articulates over a rock.
+
+The rule of thumb is that clearance should exceed the largest wheel radius by
+a comfortable margin, so that the rover can straddle an obstacle of the
+diameter of its wheels.
+
+\subsection{Mass distribution}
+
+The centre of mass should be low and roughly centred, both to reduce the
+tipping moment and to keep the load even across the wheels. Curiosity's
+design puts the mass low, and the rocker-bogie equalises the load across the
+six wheels regardless of the terrain under them.
+
+For a prototype with a single-board computer, a battery and a camera rig, the
+mass is dominated by the battery and the structure. Placing the battery low
+and centrally is the single most effective design decision available.
+
+\section{Wheel design}
+
+\subsection{Grousers}
+
+The wheel must have grouser\idx{grouser}s, and their geometry matters more than the wheel
+material. Yutu-2's wheels use an aluminium\idx{aluminium} alloy hub with mesh and 24
+grousers evenly arranged in two staggered rows, a configuration chosen to be
+light while retaining load capacity and traction.
+
+The function of the grouser is to convert rotation into a shear force in the
+soil. Its height sets the depth of the shear plane and therefore the
+magnitude of the tractive force; its pitch sets the tendency to bulldoze
+rather than to cut.
+
+For a prototype, a practical approach is a wheel turned from aluminium or
+steel with grousers milled or printed on the rim, and it should be designed
+so that grouser height is roughly 3 to 5 percent of the wheel diameter.
+
+\subsection{Width and pressure}
+
+The wheel width sets the contact patch and therefore the sinkage. From
+Equation~\ref{eq:bekker}, a wider wheel at the same load produces less
+sinkage and less rolling resistance.
+
+The trade-off is that a wide wheel increases the rover's track width, which
+increases its size and mass. For a prototype, a wheel width of roughly 25 to
+30 percent of the wheel diameter is a reasonable starting point.
+
+\subsection{Material}
+
+Aluminium is the standard: it is light, it is machinable, it does not wear
+unreasonably, and it is cheap. Urethane or polyurethane treads are softer
+and give more grip on a hard surface, and they are worth considering if the
+prototype will be tested on a concrete floor as much as on simulant.
+
+A detail worth checking before ordering: the bore of the wheel must match the
+motor shaft. This is a common and entirely avoidable build failure, and the
+mismatches are easy to make because the motor is specified by torque and the
+wheel by diameter.
+
+\section{Materials and their cost}
+
+The chassis material choice is straightforward and the price differences are
+real.
+
+\textbf{Extruded aluminium profile} is the fastest route to a rigid frame
+and is measured in a few currency units per metre. It is the right choice
+for a prototype because it can be cut and drilled with ordinary tools and it
+does not require a foundry.
+
+\textbf{3D-printed thermoplastic} in PETG or nylon is the right choice for
+non-structural parts: brackets, wheel hubs, cable guides, sensor mounts. PETG
+is stiff and dimensionally stable; nylon is tougher and better for anything
+that sees impact. PLA is acceptable for mock-ups and nothing else, because
+it softens in a warm car and creeps under load.
+
+\textbf{Machined aluminium plate} is the right choice for the load-bearing
+chassis pan, where a flat surface with tapped holes is needed. It is a
+machining cost rather than a material cost, and it is the one part of the
+build where it pays to use a machine shop.
+
+\textbf{Titanium} is a trap for a prototype. It costs several times more
+than aluminium per unit mass and buys a strength margin the prototype does
+not need.
+
+\section{Specifying the prototype chassis}
+
+The specification that Parts IV and V build to is as follows. It is derived
+from the constraints established in this book rather than from a wish list.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Prototype chassis specification. The values follow from the terrain
+constraints of Chapter~\ref{ch:terrain}, the chassis capability thresholds
+of Chapter~\ref{ch:metric}, and the stability argument of
+Section~\ref{sec:proportion}.}
+\label{tab:chassis}
+\begin{tabular}{llp{62mm}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Basis} \\
+\midrule
+Wheels & 6, independently driven & Rocker-bogie; load equalisation \\
+Wheel diameter & 240\,mm & Step limit $\approx 60$\,mm \\
+Wheel width & 60\,mm & $b \approx 0.25 d$; limits sinkage \\
+Grousers & 20, two staggered rows & Yutu-2 precedent \\
+Wheelbase & 480\,mm & Pitch stability \\
+Track & 720\,mm & $W \approx 1.5 L$ \\
+Ground clearance & 130\,mm & Exceeds wheel radius \\
+Mass, complete & 5.5\,kg & Torque budget of Ch.~\ref{ch:motion} \\
+Camera baseline & 400\,mm & Set by track width \\
+Camera height & 320\,mm & Above the rim \\
+Imaging rate & 15\,Hz & Speed $\times$ latency budget \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Section reference}
+\label{sec:proportion}
+
+\begin{keytakeaways}
+\item The rocker-bogie exists to keep the body level, and for an autonomous
+vision rover that is a perception benefit as much as a mobility one: a body
+that pitches invalidates the stereo rectification between frames.
+\item Curiosity measures bogie and differential angles with resolvers at
+64\,Hz, which allows the stereo pipeline to correct for body attitude.
+\item Wheel diameter sets the step limit, and therefore what the rover must
+refuse. A 160\,mm wheel gives a 40\,mm step limit, which is too tight for
+the rover to be doing anything interesting.
+\item Yutu-2's published figures are a useful reference point: 0.30\,m
+wheels, 200\,mm climbable obstacle, 20 degree maximum slope, 600\,mm
+wheelbase, 950\,mm track.
+\item A track width of about 1.5 times the wheelbase gives a stability
+margin without an unnecessarily wide chassis.
+\item Grouser height should be about 3 to 5 percent of wheel diameter, and
+the wheel bore must match the motor shaft before anything else is ordered.
+\item Extruded aluminium profile for the frame, machined plate for the
+chassis pan, PETG or nylon for brackets, and no titanium.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The suspension is only about traction."} Traction comes from
+the grousers. The suspension is about keeping six wheels down and the body
+level.
+\item \textbf{"A bigger wheel is always better."} A bigger wheel needs more
+torque, more clearance and a bigger machine, and the cost scales in every
+direction.
+\item \textbf{"Four wheels is simpler and therefore better for a
+prototype."} It is simpler, but it loses the body-level guarantee that the
+stereo rectification depends on. The simplicity is worth less than the
+stable camera view.
+\item \textbf{"Aluminium is light enough.} It is light enough relative to
+steel and titanium. It is not light enough to ignore the mass budget, and
+the mass budget is what sets the wheel size.
+\end{commonmyths}

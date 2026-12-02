@@ -1,0 +1,321 @@
+% =====================================================================
+%  Lunar Rover Navigation — preamble
+%  Identity, type system and page furniture.
+%  Every field here is fixed by the owner except \bookDOI, which is
+%  per-book and lives in exactly one place so it can be swapped in
+%  a single edit.
+%
+%  Typeset with XeLaTeX.
+% =====================================================================
+
+% ---- Standing book identity -------------------------------------------
+\newcommand{\bookTitle}{Autonomous Lunar Rover Navigation}
+\newcommand{\bookSubtitle}{Vision-Based Route Planning, Obstacle Avoidance, and a Buildable Prototype Platform}
+\newcommand{\bookAuthor}{Gerald Enrique Nelson Mc Kenzie}
+\newcommand{\bookImprint}{Tico Internet LLC}
+\newcommand{\bookEdition}{2026 First Edition}
+\newcommand{\bookLicense}{Apache License 2.0}
+\newcommand{\bookDOI}{10.5281/zenodo.24750531}   % <-- the one field that changes
+\newcommand{\bookFactsDate}{2 December 2026}
+\newcommand{\bookCopyright}{2026}
+
+% =====================================================================
+%  Colour engine — loaded first, the tokens below need it
+\usepackage[table]{xcolor}
+
+% =====================================================================
+%  DESIGN TOKENS
+%  One palette, one type system. Change a value here and the whole
+%  book follows.
+% =====================================================================
+% Palette — a regolith ground under a low sun: warm grey-brown ground,
+% a cold blue-green instrument accent, amber reserved for warnings and
+% caveats.
+\definecolor{dbg}{HTML}{14110E}        % page background
+\definecolor{panel}{HTML}{211C17}      % card / table tint
+\definecolor{paneledge}{HTML}{3A322A}  % card border, hairlines
+\definecolor{accent}{HTML}{7FC8D8}     % the single accent
+\definecolor{accentdim}{HTML}{4A707C}  % accent at low emphasis
+\definecolor{txt}{HTML}{EDE7DE}        % body text
+\definecolor{txtdim}{HTML}{A29786}     % secondary text, captions, folios
+\definecolor{gridline}{HTML}{1E1915}   % background grid
+\definecolor{amber}{HTML}{E0A458}      % used only for the one accent note
+
+% Type scale (points) — sizes follow the design system, not habit
+\newcommand{\szDisplay}{30}    % cover title
+\newcommand{\szTitle}{17}        % part / chapter title
+\newcommand{\szSection}{12.4}      % section
+\newcommand{\szSub}{10.6}      % subsection
+\newcommand{\szBody}{10.2}     % body
+\newcommand{\szCaption}{8.2}   % captions
+\newcommand{\szMeta}{7.4}     % running heads, folios
+
+% ---- Package stack ------------------------------------------------------
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setsansfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setmonofont{DejaVu Sans Mono}[
+  UprightFont={DejaVu Sans Mono}, BoldFont={DejaVu Sans Mono Bold},
+  ItalicFont={DejaVu Sans Mono}, BoldItalicFont={DejaVu Sans Mono Bold},
+  ItalicFeatures={FakeSlant=0.20}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setmathfont{FiraMath-Regular.otf}[
+  Path=/usr/share/texlive/texmf-dist/fonts/opentype/public/firamath/,
+  Extension = .otf, Ligatures = {TeX}, Scale = 1.0,
+  BoldFont = FiraMath-Regular.otf]
+
+\usepackage{textcomp}
+\usepackage{amsmath,bm}
+\usepackage{ragged2e}
+\usepackage{fvextra}
+\fvset{
+  breaklines=true,
+  breakanywhere=true,
+  breaksymbolleft={},
+  breaksymbolright={},
+  fontsize=\footnotesize,
+  baselinestretch=1.0
+}
+\DefineVerbatimEnvironment{leanquote}{Verbatim}{
+  fontsize=\footnotesize,
+  breaklines=true,
+  breakanywhere=true,
+  breaksymbolleft={},
+  fontfamily=tt
+}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{
+  breaklines=true,
+  breakanywhere=true,
+  breaksymbolleft={},
+  breaksymbolright={},
+  fontsize=\footnotesize
+}
+\usepackage[protrusion=false]{microtype}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{pdfpages}
+\usepackage{eso-pic}
+\usepackage{url}
+\urlstyle{tt}
+\usepackage{seqsplit}
+\newcommand{\code}[1]{\texttt{\seqsplit{#1}}}
+\usepackage{hyperref}
+\usepackage{makeidx}
+\usepackage[english]{babel}
+
+\pgfplotsset{compat=1.18}
+
+% ---- Page geometry: 6 x 9 in trim --------------------------------------
+\usepackage[
+  paperwidth=6in, paperheight=9in,
+  inner=0.80in, outer=0.60in,
+  top=0.82in, bottom=0.78in,
+  headheight=14pt, headsep=16pt,
+  footskip=28pt
+]{geometry}
+
+% ---- Page colour -------------------------------------------------------
+\pagecolor{dbg}
+\color{txt}
+
+% ---- Paragraph and list rhythm -----------------------------------------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 1pt}
+\linespread{1.06}
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
+\sloppy
+
+\setlist[itemize]{leftmargin=1.15em,itemsep=3.5pt,topsep=4pt,parsep=0pt,
+  label=\textcolor{accent}{\textbullet}}
+\setlist[enumerate]{leftmargin=1.45em,itemsep=3.5pt,topsep=4pt,parsep=0pt,
+  label=\textcolor{accent}{\ttfamily\theenumi.}}
+\renewcommand{\labelitemii}{\textcolor{accent}{\textendash}}
+
+% ---- Background grid for openers ---------------------------------------
+\newcommand{\gridlayer}{%
+  \AddToShipoutPictureBG*{%
+    \AtPageLowerLeft{%
+      \begin{tikzpicture}[x=1in,y=1in]
+        \foreach \yy in {0,0.36,...,9.0}{%
+          \draw[color=gridline,line width=0.3pt] (0,\yy) -- (6,\yy);}
+        \foreach \xx in {0,0.36,...,6.0}{%
+          \draw[color=gridline,line width=0.3pt] (\xx,0) -- (\xx,9);}
+      \end{tikzpicture}}}}
+
+% ---- Headings -----------------------------------------------------------
+\titleformat{\part}[display]
+  {\normalfont\sffamily\bfseries\raggedright\color{txt}\vspace*{1.15in}\gridlayer\thispagestyle{opener}}
+  {\ttfamily\fontsize{9.5}{11}\selectfont\color{accent}\MakeUppercase{Part \thepart}}
+  {9pt}{\fontsize{\szTitle}{20}\selectfont\color{txt}}
+  [\vspace{14pt}\textcolor{accent}{\rule{\textwidth}{1.6pt}}]
+\titlespacing*{\part}{0pt}{0pt}{30pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\raggedright\color{txt}\gridlayer\thispagestyle{opener}}
+  {\ttfamily\fontsize{9.5}{11}\selectfont\color{accent}\MakeUppercase{Chapter \thechapter}}
+  {7pt}{\fontsize{\szTitle}{20}\selectfont\color{txt}}
+  [\vspace{10pt}\textcolor{accent}{\rule{\textwidth}{1.6pt}}]
+\titlespacing*{\chapter}{0pt}{-0.10in}{22pt}
+
+\titleformat{\section}
+  {\sffamily\bfseries\color{txt}}
+  {\textcolor{accent}{\ttfamily\large\thesection}}{0.6em}{}
+\titlespacing*{\section}{0pt}{16pt}{7pt}
+
+\titleformat{\subsection}
+  {\sffamily\bfseries\color{txt}}
+  {\textcolor{accent}{\ttfamily\normalsize\thesubsection}}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+
+\titleformat{\subsubsection}
+  {\sffamily\bfseries\color{txtdim}}
+  {\textcolor{accentdim}{\ttfamily\small\thesubsection}}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{4pt}
+
+% ---- Contents, figures, tables -----------------------------------------
+\renewcommand{\cftpartfont}{\ttfamily\bfseries\large\color{accent}}
+\renewcommand{\cftchapfont}{\sffamily\bfseries\normalsize\color{txt}}
+\renewcommand{\cftsecfont}{\sffamily\normalsize\color{txtdim}}
+\renewcommand{\cftpartpagefont}{\ttfamily\color{txtdim}}
+\renewcommand{\cftchappagefont}{\ttfamily\color{txtdim}}
+\renewcommand{\cftsecpagefont}{\ttfamily\color{txtdim}}
+\setcounter{tocdepth}{1}
+\renewcommand{\contentsname}{Contents}
+\renewcommand{\partname}{Part}
+\renewcommand{\listfigurename}{Figures}
+\renewcommand{\listtablename}{Tables}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Table}
+
+% ---- Running heads and folios ------------------------------------------
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\renewcommand{\partmark}[1]{\markboth{\MakeUppercase{Part \thepart}}{}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyhead[LE]{\ttfamily\fontsize{\szMeta}{9}\selectfont\color{txtdim}%
+  \MakeUppercase{\bookTitle}}
+\fancyhead[RO]{\ttfamily\fontsize{\szMeta}{9}\selectfont\color{txtdim}%
+  \MakeUppercase{\leftmark}}
+\fancyfoot[C]{\ttfamily\fontsize{\szMeta}{9}\selectfont\color{txtdim}\thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{%
+  \color{accentdim}\leaders\hrule height 0.35pt\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\ttfamily\fontsize{\szMeta}{9}\selectfont\color{txtdim}\thepage}}
+
+\fancypagestyle{opener}{%
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\ttfamily\fontsize{\szMeta}{9}\selectfont\color{txtdim}\thepage}}
+
+% ---- Figure and table captions -----------------------------------------
+\captionsetup{font=footnotesize,labelfont={tt,bf,color=accent},
+  textfont={color=txtdim},labelsep=period,width=0.96\textwidth,
+  justification=justified,singlelinecheck=false,skip=7pt}
+\AtBeginDocument{%
+  \captionsetup[table]{skip=6pt}%
+  \captionsetup[figure]{skip=7pt}}
+
+% ---- Epigraph (the book class does not supply one) ----------------------
+\providecommand{\epigraphname}{Epigraph}
+\newenvironment{epigraph}{\begin{quotation}\small\itshape}{\end{quotation}}
+
+% ---- Cards (callout boxes) ---------------------------------------------
+\newtcolorbox{takeaway}[1]{enhanced, breakable, colback=panel,
+  colframe=paneledge, boxrule=0.5pt, leftrule=2.6pt, arc=0pt, outer arc=0pt,
+  left=10pt, right=9pt, top=8pt, bottom=8pt,
+  fonttitle=\ttfamily\bfseries\fontsize{8.2}{10}\selectfont, coltitle=accent,
+  colbacktitle=panel, coltext=txt, title={#1}, before skip=12pt, after skip=12pt}
+\newtcolorbox{mythbox}[1]{enhanced, breakable, colback=panel,
+  colframe=paneledge, boxrule=0.5pt, leftrule=2.6pt, arc=0pt, outer arc=0pt,
+  left=10pt, right=9pt, top=8pt, bottom=8pt,
+  fonttitle=\ttfamily\bfseries\fontsize{8.2}{10}\selectfont, coltitle=txtdim,
+  colbacktitle=panel, coltext=txt, title={#1}, before skip=12pt, after skip=12pt}
+\newtcolorbox{deeper}[1]{enhanced, breakable, colback=panel,
+  colframe=paneledge, boxrule=0.5pt, leftrule=1.1pt, arc=0pt, outer arc=0pt,
+  left=10pt, right=9pt, top=8pt, bottom=8pt,
+  fonttitle=\ttfamily\bfseries\fontsize{8.2}{10}\selectfont, coltitle=accentdim,
+  colbacktitle=panel, coltext=txt, title={#1}, before skip=12pt, after skip=12pt}
+\newtcolorbox{seamnote}[1]{enhanced, breakable, colback=panel,
+  colframe=accent, boxrule=0.8pt, arc=0pt, outer arc=0pt,
+  left=10pt, right=9pt, top=8pt, bottom=8pt,
+  fonttitle=\ttfamily\bfseries\fontsize{8.2}{10}\selectfont, coltitle=accent,
+  colbacktitle=panel, coltext=txt, title={#1}, before skip=12pt, after skip=12pt}
+
+\newenvironment{keytakeaways}{%
+  \begin{takeaway}{Key Takeaways}\small\begin{itemize}\setlength{\itemsep}{3pt}\setlength{\topsep}{3pt}\relax
+}{%
+  \end{itemize}\end{takeaway}%
+}
+\newenvironment{commonmyths}{%
+  \begin{mythbox}{Common Myths, Straightened Out}\small\begin{itemize}\setlength{\itemsep}{3pt}\setlength{\topsep}{3pt}\relax
+}{%
+  \end{itemize}\end{mythbox}%
+}
+
+% ---- Math conveniences --------------------------------------------------
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\pp}{\partial}
+\newcommand{\eps}{\varepsilon}
+\providecommand{\SI}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcommand{\degree}{\ensuremath{^{\circ}}}
+\newcommand{\degreeC}{\ensuremath{^{\circ}\mathrm{C}}}
+
+% ---- Cross-reference helpers --------------------------------------------
+\newcommand{\figref}[1]{Fig.~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+
+% ---- Hyperref setup -----------------------------------------------------
+\hypersetup{
+  pdftitle={Autonomous Lunar Rover Navigation},
+  pdfauthor={Gerald Enrique Nelson Mc Kenzie},
+  pdfsubject={Autonomous lunar rover navigation, vision-based terrain perception, path planning, rover hardware, prototype construction},
+  pdfkeywords={lunar rover, autonomous navigation, path planning, traversability, computer vision, obstacle avoidance, regolith, wheel-terrain interaction, Field D*, D* Lite, A* search, lunar DEM, LOLA, SLDEM, rocker-bogie, legged rover, visual odometry, sensor fusion, prototype build, electronics},
+  pdfcreator={Tico Internet LLC},
+  colorlinks=true,
+  linkcolor=accent, citecolor=accent, urlcolor=accent,
+  bookmarksnumbered=true, bookmarksopen=true
+}
+
+% ---- Index --------------------------------------------------------------
+\makeindex
+\newcommand{\idx}[1]{\index{#1}}
+
+% ---- Build-time generated values (page count, word count) ----------------
+\IfFileExists{generated.tex}{\input{generated.tex}}{%
+  \providecommand{\bookPages}{--}\providecommand{\bookWords}{--}}

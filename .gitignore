@@ -1,0 +1,31 @@
+# LaTeX intermediates
+*.aux
+*.log
+*.out
+*.idx
+*.ind
+*.ilg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+
+# build products
+source/generated.tex
+source/.wordcount
+source/main.pdf
+source/cover_front.pdf
+source/cover_back.pdf
+
+# the raw generated plate is kept; the derived plates are rebuilt from it
+figures/cover_art_raw.jpg
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db

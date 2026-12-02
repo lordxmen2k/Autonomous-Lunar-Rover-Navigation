@@ -1,0 +1,259 @@
+% =====================================================================
+%  Chapter 24
+% =====================================================================
+\chapter{The Whole Machine}
+\label{ch:integration}
+
+The last chapter assembles the parts. It describes the autonomy stack\idx{autonomy stack} as a
+single system, the measurements that say whether it works, the failure\idx{failure mode}s that
+will occur first, and the road from a garage prototype to a machine that
+could be flown.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig\_stack.pdf}
+  \caption{The four components of the autonomy stack and the direction of
+  information flow. The perception layer produces the terrain model and its
+  uncertainty; the state layer produces the pose and the soil-strength
+  estimate; the planning layer produces either a command or a refus\idx{refusal}al; the
+  control layer produces the motion.}
+  \label{fig:stack}
+\end{figure}
+
+\section{The stack}
+
+The system is four processes and one loop.
+
+\begin{center}
+\begin{tabular}{p{0.22\textwidth}p{0.68\textwidth}}
+\toprule
+\textbf{Component} & \textbf{Responsibility} \\
+\midrule
+Perception & Capture, stereo depth, elevation map, detection. Produces the
+terrain model and its uncertainty. \\
+State & Visual odometry, IMU and encoder fusion, slip estimation. Produces
+the pose and the soil-strength estimate. \\
+Planning & Global route in the cost map, local trajectory selection with a
+veto. Produces the command, or a refusal. \\
+Control & Wheel velocity control, traction management, limits, watchdog\idx{watchdog},
+emergency state. Produces the motion. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The interfaces between them are the design. Three of them carry the safety
+burden, and each of them should be checked rather than assumed.
+
+\subsection{The perception-to-planning interface}
+
+The terrain model and its uncertainty go to the planner. The critical
+property is that \emph{unknown is carried through as unknown}. A cell with
+no depth observation does not become a cell of zero height; it becomes a
+cell that the planner cannot use.
+
+\subsection{The state-to-planning interface}
+
+The pose and its covariance go to the planner, and the covariance matters.
+A rover whose pose is uncertain by 10\,cm is a rover whose cost map is
+uncertain by 10\,cm, and a 10\,cm error in the pose of a cell containing a
+20\,cm step is the difference between a traversable and an impassable
+obstacle.
+
+\subsection{The planning-to-control interface}
+
+The command goes to the control layer, and so does the refusal. A refusal is
+a first-class output of the planning layer, not an error, and the control
+layer's response to it is to stop and hold.
+
+\section{What to measure}
+
+A system's health is not a feeling. There are eight numbers, and a system
+that logs all eight can be diagnosed from a log file.
+
+\begin{enumerate}
+\item \textbf{End-to-end perception latency.} The time from the camera's
+capture timestamp to the availability of a depth map. The single most
+useful number in the log.
+\item \textbf{Depth coverage.} The fraction of cells in the local map that
+have a valid depth observation. It falls when the rover enters shadow, and
+the fall is the first sign of a perception problem.
+\item \textbf{Pose uncertainty.} The filter's own reported covariance. A
+rising covariance with a stable scene means the rover is not seeing
+anything it can track.
+\item \textbf{Slip fraction.} Rover slip and wheel slip, from
+Chapter~\ref{ch:state}. A rising slip with no change in terrain means
+something mechanical has changed.
+\item \textbf{Tractive force per wheel}, from the motor current. This is
+the direct measurement of the soil's strength.
+\item \textbf{Energy rate.} The instantaneous power, and the cumulative
+energy. The cumulative figure divided by the distance is the specific
+energy, and it is the number the power budget is checked against.
+\item \textbf{Refusal count and reason.} Every refusal, with the specific
+cell and constraint that caused it. A rising refusal count is the system
+telling you that its model and the world disagree.
+\item \textbf{State of charge.} The battery's voltage, and the energy
+consumed per metre of traverse.
+\end{enumerate}
+
+The refusal record is the one that is most often omitted and most useful.
+A rover that refuses frequently is telling you that its cost map is
+mis-calibrated, and the log of \emph{which} cells it refused is the fastest
+route to finding out why.
+
+\section{What will break first}
+
+The failure modes, in the order they are likely to occur.
+
+\subsection{Perception under a low sun}
+
+This is the most likely failure and it is an environmental one, not a
+software one. The sun moves, the shadows lengthen, the illumination ratio
+grows, the stereo matching fails in the shadow, and the rover starts
+refusing ground it could traverse an hour earlier.
+
+The mitigation is the shadow veto, which stops the rover rather than
+misreading the ground. The residual risk is that the rover stops too often,
+which is an inefficiency rather than a failure --- and it is the right
+trade.
+
+\subsection{State estimation drift}
+
+The pose error accumulates, the cost map is built on the wrong ground, and
+the rover believes it is somewhere it is not. This is a slow failure and it
+is detected by the rising pose uncertainty.
+
+\subsection{Mechanical wear}
+
+The grousers wear, the traction falls, the slip rises, the rover starts
+refusing slopes it used to climb. On the Moon this failure is permanent,
+and it is the argument for the power of the regolith term in
+Chapter~\ref{ch:energy}: a rover that is too heavy for the ground does not
+slow down, it stops.
+
+\subsection{The cost map's calibration drifting}
+
+As the soil compacts under repeated passes, the soil-strength model
+learned from the slip measurements becomes wrong, and the rover's notion of
+where it can go becomes wrong with it. This is a slow, subtle failure and
+it is the reason the slip measurement should feed back into the cost map
+rather than being logged and ignored.
+
+\subsection{Software}
+
+The least likely failure and the one most likely to be blamed. It is worth
+saying plainly: in a system with this many interacting layers, a software
+fault will present as a perception fault or a mechanical fault, and the
+temptation will be to fix the layer that is easiest to reach rather than the
+one that is wrong.
+
+\section{From prototype to flight}
+
+The path from the machine of this book to a flight\idx{flight readiness} candidate is long, and it
+is worth describing honestly, because the prototype demonstrates far less
+than a reader might assume.
+
+\subsection{What the prototype does demonstrate}
+
+That a machine of a few kilograms can perceive terrain from a stereo pair,
+build a traversability cost map with uncertainty, plan an energy-aware
+route, and refuse terrain it cannot cross --- and that the refusals happen
+for the right reasons, on a crater built to a specification.
+
+That is a substantial demonstration and it is the demonstration this book
+is about.
+
+\subsection{What it does not demonstrate}
+
+It does not demonstrate survivability. It has no thermal design for the
+night, no radiation hardening, no dust mitigation beyond keeping the
+windows clean, and no qualification. Chapter~\ref{ch:power} is explicit
+about this.
+
+It does not demonstrate flight heritage. Every mechanism in it --- the
+rocker-bogie, the grouser, the stereo rig, the planner architecture ---
+has a flight-proven ancestor, and none of them is itself flight-proven.
+
+It does not demonstrate sim-to-real transfer, because there is no real
+machine to transfer to.
+
+\subsection{The steps between}
+
+The sequence from here to a flight candidate is roughly:
+
+\begin{enumerate}
+\item \textbf{Scale and harden the chassis.} A larger rover with a
+measured, certified traversability envelope on realistic terrain.
+\item \textbf{Flight-qualify the power and thermal system.} Against the
+fourteen-day night, with a margin for dust, and against the radiation
+environment, which for the electronics is the constraint that a terrestrial
+prototype never meets.
+\item \textbf{Validate the autonomy at scale.} The perception and
+planning software must be re-validated for the new chassis, because every
+threshold in the cost map is a property of the machine.
+\item \textbf{Run in a thermal-vacuum and dust environment.} The
+combination, not each separately, is what the lunar surface is.
+\item \textbf{Exercise the autonomy software} on the real machine, in
+simulators at full fidelity, against scenarios that were generated rather
+than imagined.
+\end{enumerate}
+
+\subsection{Where the language model fits, in the end}
+
+The question this book began with was whether a language model\idx{language model} can be the
+brain of a vision-driven rover. The answer developed through these chapters
+is that the question is better posed as \emph{what work is a language model
+good at}, and the answer is surprising.
+
+A language model cannot drive, because driving requires answering a
+perception question tens of times a second with metric precision and a
+guaranteed refusal. It can, however, do the work around the driving
+remarkably well, and CARLA 1.0's Agentic CARLA procedures --- 64 of them,
+vetted by the simulator's own team --- are an existence proof of the idea:
+describe the scenario, and the agent builds the server, populates the city,
+mounts the sensors, writes the case and evaluates the results.
+
+That is the right division of labour, and it is the same division of labour
+this book has argued for all the way through. The reflex layer is
+engineering, and it is fast, small, conservative and verifiable. The
+language layer is generative, and it is good at specifying what to test, at
+writing the test, and at reading the result. Neither does the other's job,
+and a system that tries to make one do both gets the worst of both.
+
+\begin{keytakeaways}
+\item The stack is perception, state, planning and control, and the
+interfaces carry the safety burden. Unknown must be carried through as
+unknown, the pose covariance must reach the planner, and refusal must be a
+first-class output of the planning layer.
+\item Eight numbers characterise the system's health: perception latency,
+depth coverage, pose uncertainty, slip, tractive force per wheel, energy
+rate, refusal count with reasons, and state of charge.
+\item The refusal log is the most valuable and most often omitted record.
+A rover that refuses a lot is reporting that its model and the world
+disagree, and \emph{which} cells it refused says where.
+\item The likeliest failure is perception under a low sun, and the correct
+response to it is to stop rather than to misread the ground.
+\item The prototype demonstrates that the machine works. It demonstrates
+nothing about survivability, and Chapter~\ref{ch:power} says so explicitly.
+\item Every threshold in the cost map is a property of the machine, so
+scaling the chassis invalidates the autonomy software and requires it to be
+re-validated.
+\item The language model's place is around the driving, not in it: writing
+the scenario, generating the test, reading the result. CARLA's 64 vetted
+agentic procedures are the existence proof.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A prototype that drives proves the system works."} It
+proves the navigation works. It says nothing about the night, the
+radiation, or the dust, and the difference is the difference between a
+demonstration and a mission.
+\item \textbf{"Software is the likely failure."} In a system with this
+many layers, a software fault presents as a perception or mechanical fault,
+and the easiest layer to reach is rarely the one that is wrong.
+\item \textbf{"Scales linearly from prototype to flight."} It does not.
+The chassis changes, every threshold in the cost map changes with it, and
+the autonomy software has to be re-validated against the new machine.
+\item \textbf{"A language model should be in the control loop for
+generalisation."} It should be in the loop around the control loop, where
+its strengths lie and where its latency does not matter.
+\end{commonmyths}

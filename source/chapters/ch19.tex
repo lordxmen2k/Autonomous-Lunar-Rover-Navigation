@@ -1,0 +1,315 @@
+% =====================================================================
+%  Chapter 19
+% =====================================================================
+\chapter{Building the Chassis}
+\label{ch:assembly}
+
+This chapter is the build. It is written for a person with a workbench, a
+set of tools and a weekend, and it follows the order that minimises rework:
+structure first, then the mechanisms that must be aligned with it, then the
+electronics, then the wiring\idx{wiring}.
+
+\section{What you need before you start}
+
+\subsection{Tools}
+
+A full tool list is not useful. What matters is the capability: a drill
+press or at least a good bench drill, a bandsaw or a mitre saw for the
+extrusion\idx{aluminium extrusion}, a tap set for M3 and M4, a deburring tool, calipers, and a
+battery-powered drill with a good set of bits. A bandsaw is worth the money
+if you do not have one: cutting extrusion square by hand with a hacksaw
+produces a frame\idx{frame} that does not go together.
+
+\subsection{Consumables}
+
+M3 and M4 fasteners in a good length assortment, heat-shrink tubing in
+several diameters, cable ties, and the connector types appropriate to the
+chosen ESC. Also: thread-locking compound for the motor mounts, and
+anti-seize for the aluminium threads, because aluminium threads in aluminium
+threads will otherwise seize.
+
+\subsection{Regolith simulant}
+
+JSC-1A is the standard simulant\idx{regolith simulant}, fired at high temperature to mimic the
+fusion crust of lunar soil, and it is widely used for handling and optical
+studies. GRC-1 is a crushed basalt developed for studying wheel trafficability,
+with strength and friction parameters close to lunar regolith, and it is the
+better choice for the mechanical tests of Chapter~\ref{ch:testprotocol}.
+
+Buy more than you think you need. A rover test bed is mostly simulant, and
+simulant is heavy.
+
+\section{Order of work}
+
+The order is not arbitrary. Each step depends on the previous one being
+finished and verified.
+
+\begin{enumerate}
+\item \textbf{Cut and tap the frame.} All extrusion is cut, squared, end-
+drilled and tapped. Every member is fitted dry before anything is fastened.
+\item \textbf{Build the chassis pan.} The plate that carries the
+electronics deck.
+\item \textbf{Build the drivetrain.} Wheels, motors, motor mounts.
+\item \textbf{Assemble the suspension.} The rocker-bogie linkage.
+\item \textbf{Fit the compute and power.} Mount the Jetson, the regulators
+and the battery.
+\item \textbf{Fit the sensors.} Cameras, IMU, with the geometry of
+Chapter~\ref{ch:chassis}.
+\item \textbf{Wire.} Following Chapter~\ref{ch:wiring}.
+\item \textbf{Bring up.} Following Chapter~\ref{ch:bringup}.
+\end{enumerate}
+
+\section{Step 1: the frame}
+
+The prototype's frame is built from 20$\times$20\,mm aluminium extrusion,
+joined by angle brackets.
+
+\subsection{Cutting}
+
+Cut each member slightly long and file or mill the ends square. A member cut
+3\,mm too long and squared is a good member; a member cut to length and
+left ragged is a member that will not sit flat and will rack the frame.
+
+The end that meets a bracket needs to be drilled and tapped for the bracket's
+fixing screws. This is tedious and it is the step that determines whether
+the frame is square. Do it on a drill press.
+
+\subsection{Joining}
+
+Dry-fit every joint with loose screws before tightening anything. The frame
+should be a closed loop with the pan and the differential mounts at
+diagonally opposite corners.
+
+The two things that must be true at this stage are that the frame is
+\emph{square} and that the \emph{differential mount points are exactly
+opposite each other and at the same height}. The second is a hard
+requirement of the rocker-bogie: the differential constrains the two rockers
+to equal and opposite angles, and if the pivots are not co-linear, the
+mechanism binds.
+
+\subsection{Squaring}
+
+Measure the diagonals. On a square frame the two diagonals are equal. If
+they are not, the frame is twisted, and the twist will show up later as a
+rocker-bogie that binds in one direction.
+
+\section{Step 2: the chassis pan}
+
+The pan is 1.5 to 2\,mm 6061-T6 aluminium plate, cut to the footprint of
+the electronics deck, with a pattern of M3 tapped holes on a 10\,mm grid
+away from the mounting points of the heavy items.
+
+Two details matter and both are learned the hard way.
+
+\textbf{The centre of gravity.} The pan and everything mounted on it
+should be centred between the rockers, and the heaviest item --- the battery
+--- should be mounted low and centrally. A rover with a high, offset centre
+of mass tips.
+
+\textbf{The camera mount.} The cameras must be mounted on a rigid reference
+to the body with a known height above the ground plane and a known baseline,
+and that reference must be independent of the pan's flex. If the pan flexes,
+the camera height changes, and the elevation map's reference plane moves
+with it.
+
+\section{Step 3: the drivetrain}
+
+\subsection{The wheels}
+
+If the wheels are bought, the only assembly\idx{assembly} is fitting them to the motor
+shaft, which is a matter of the bore matching. If the wheels are made, the
+process is: turn the blank from aluminium or nylon on a lathe, then cut the
+grousers.
+
+Cutting grousers by hand is slow. The practical approaches are a mill with a
+small cutter, or a printed set of grouser inserts in a nylon hub, or --- most
+practical for a first build --- buying a wheel and accepting it.
+
+The grouser pattern is the thing worth getting right, because it is what
+converts rotation into traction. Twenty grousers in two staggered rows on a
+240\,mm wheel, at a height of about 8\,mm, following the proportions of
+Yutu-2's published wheel.
+
+\subsection{The motors}
+
+Mount the motors on the frame with an L-bracket, using the motor's own
+face plate as the locating surface, so that the motor is square to the
+wheel. Use thread-locking compound, and check the alignment with a straight
+edge before tightening.
+
+The motor's axis must be horizontal and parallel to the rover's forward
+axis. A motor mounted at 2 degrees out of square will make the rover veer,
+and the veer will be blamed on the software.
+
+\subsection{Wheel alignment}
+
+With the wheels mounted but the suspension not yet assembled, check that all
+six wheels lie in a common plane with the wheel runout measured at the rim.
+Runout of more than about 1\,mm on a 240\,mm wheel produces a periodic
+bounce that the navigation stack will read as terrain.
+
+\section{Step 4: the suspension}
+
+This is the most demanding step and the one most likely to be got wrong.
+
+\subsection{The rocker}
+
+Each rocker is a flat bar or an extrusion of the length from the differential
+pivot to the front wheel, with a bearing boss at the pivot and a motor mount
+at the front end. The two rockers must be mirror images, and their pivot
+holes must be concentric with the differential mount holes on the frame.
+
+\subsection{The bogie}
+
+The bogie carries the middle and rear wheels and pivots on the rear of the
+rocker. Its length and the bogie pivot position set the wheelbase distribution
+--- with the middle wheel roughly at the centre of the wheelbase and the rear
+wheel behind it.
+
+The bogie must be free to rotate over the full range without any part of the
+mechanism fouling the chassis pan\idx{chassis pan}. This must be checked with the
+electronics installed, because the pan is the largest thing near the
+mechanism.
+
+\subsection{The differential}
+
+The differential is a bar across the top of the rover, connected to each
+rocker by a short link. Its job is to constrain the two differential angles
+to have the same magnitude and opposite sign.
+
+The linkage must be free to move over its entire range without binding, and
+it must not be free enough to rattle. A differential that is too tight binds
+the suspension; one that is too loose lets the body tilt, which is the
+failure the whole mechanism exists to prevent.
+
+\subsection{The range of motion}
+
+Before the electronics go in, cycle the suspension through its full range by
+hand and confirm that:
+
+\begin{itemize}
+\item every wheel stays in contact with a flat ground plane,
+\item no part of the mechanism approaches the pan closer than about 20\,mm,
+\item the differential linkage moves smoothly with no binding, and
+\item the body tilts by no more than about 3 degrees over the whole range
+with one wheel on a 60\,mm block.
+\end{itemize}
+
+That last test is the one that matters, and it is the direct check of the
+property Chapter~\ref{ch:chassis} argued for: the body must stay level.
+
+\section{Step 5: compute and power}
+
+\subsection{The electronics deck}
+
+Mount the Jetson on the pan with standoffs, with an active heatsink. The
+compute is the largest heat source on the rover and it needs its heat
+conducted away from the board.
+
+\subsection{The battery}
+
+The battery sits low and central. It is the heaviest single item and its
+position dominates the centre of gravity. Strap it down positively --- a
+battery that can move in a crash is a battery that will.
+
+\subsection{The regulators}
+
+Each motor needs a power rail that can carry its stall current without
+sagging the compute rail. This means separate paths from the battery to the
+compute and to the drives, with the grounds joined at a single point. The
+alternative --- feeding everything from one regulator --- produces a
+brownout on the compute every time a motor stalls, and it will be
+misdiagnosed as a software fault.
+
+\section{Step 6: the sensors}
+
+\subsection{Camera mounting}
+
+The two cameras must be mounted with a measured baseline and a measured
+height above the ground plane, and the measurement must be written down.
+
+The optical axes must be parallel, and the cameras must be rigidly fixed to
+the same structure so that the baseline cannot change. A baseline that
+changes by 1\,mm when the rover pitches changes the rectification.
+
+\subsection{Height and baseline setting}
+
+The elevation map's ground plane depends on the camera height, and the depth
+accuracy depends on the baseline. Both are therefore calibration\idx{calibration} constants
+that must be measured after assembly and must not be changed afterwards
+without recalibrating.
+
+The procedure is simple: put the rover on a flat surface of known
+flatness, measure the camera height above it with calipers, and measure the
+baseline between the optical centres.
+
+\subsection{Stereo convergence}
+
+If the cameras are toed in toward each other, the convergence angle must be
+set so that both images contain the region the rover will drive into. For a
+400\,mm baseline at a 1.5\,m height, a small toe-in of about 3 degrees
+concentrates the field of view on the ground 2 to 3\,m ahead, which is the
+working region for a rover with a 3\,m perception horizon.
+
+\subsection{The IMU}
+
+The IMU goes on the chassis pan, near the centre of rotation, as far as
+possible from the motors and their vibration. Its orientation must be known
+exactly, because the fusion assumes a defined relationship between the
+body frame and the sensor frame.
+
+\section{What to check before powering up}
+
+A short list, and it is worth following literally.
+
+\begin{enumerate}
+\item Continuity and polarity on every power rail, checked with a meter,
+before anything is connected.
+\item No short between the compute rail and the motor rail.
+\item Every motor turns freely with the power off, and the encoder counts
+in the right direction.
+\item The camera baseline and height measured and recorded.
+\item The differential moves smoothly through its range with the
+electronics installed.
+\item The battery is strapped down.
+\item There is a physical emergency stop that removes power from the drive
+motors and is reachable from outside the rover.
+\end{enumerate}
+
+That last item is not optional and it is not a formality. A rover with six
+driven wheels that can move at 0.1\,m/s has enough kinetic energy to break a
+foot, and the software will eventually command a movement that a person did
+not expect.
+
+\begin{keytakeaways}
+\item The order of assembly matters: frame, pan, drivetrain, suspension,
+compute, power, sensors, wiring. Each step depends on the previous one
+being verified.
+\item Measure and record the camera baseline and height after assembly.
+They are calibration constants, and changing them invalidates the elevation
+map.
+\item The dry-fit and square check are the steps that determine whether the
+frame works. Measure the diagonals.
+\item The differential pivot points must be exactly opposite and at the same
+height, or the mechanism binds.
+\item Cycle the suspension by hand with the electronics installed and
+confirm the body tilts by no more than about 3 degrees over the full range.
+That is the direct test of the property the rocker-bogie exists to provide.
+\item Separate the compute and motor power paths with a single ground join,
+or motor stalls will brown out the compute and look like software faults.
+\item A physical emergency stop that removes motor power must exist before
+the rover is powered for the first time.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The suspension can be adjusted after the electronics go
+in."} It can, at the cost of redoing the camera calibration and checking
+for fouling that was not visible when the pan was empty.
+\item \textbf{"A square frame is obvious."} The diagonals are the only
+reliable check, and a twisted frame is easy to miss by eye.
+\item \textbf{"The wheel runout does not matter."} A 1\,mm runout on a
+240\,mm wheel produces a periodic vertical disturbance that the elevation
+map will interpret as terrain.
+\item \textbf{"You can add the emergency stop later."} It is the one
+component that must be there on the first powered run.
+\end{commonmyths}

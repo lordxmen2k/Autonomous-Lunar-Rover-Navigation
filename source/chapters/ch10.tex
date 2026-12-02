@@ -1,0 +1,310 @@
+% =====================================================================
+%  Chapter 10
+% =====================================================================
+\chapter{The Traversability Cost Map}
+\label{ch:costmap}
+
+The cost map\idx{cost map} is where the rover's physical capabilities, its perception, and
+its mission objective meet. It is a grid over the ground in which every cell
+carries a number: how expensive it is to drive there. Everything downstream
+--- the global planner's route, the local planner's arc selection, the
+battery's end state --- is a consequence of that number.
+
+This chapter is about constructing it honestly.
+
+\section{What a cost map cell must contain}
+
+A single scalar per cell is not enough, and the common failure in rover
+software is to collapse too early. Each cell needs at least four quantities.
+
+\subsection{Height and its uncertainty}
+
+The terrain elevation $z$, and the variance of the estimate. The uncertainty
+is not optional: a cell measured once from a single low-parallax ray has a
+large variance, and treating it as equal to a cell measured twenty times is
+how a rover ends up planning through a hole.
+
+\subsection{Step-up and step-down capability}
+
+The maximum height difference to neighbouring cells, in both directions. This
+is the quantity that the chassis's wheel diameter converts into a pass/fail
+decision.
+
+\subsection{Slope and roughness}
+
+The local gradient and the local variation of the gradient. Slope is a
+continuous cost; roughness\idx{roughness} is a proxy for the number of obstacles per unit
+area.
+
+\subsection{Occlusion state}
+
+Whether the cell has been observed at all, and under what illumination. This
+is the field that prevents the rover from driving into a shadow.
+
+\section{Why step height is a gate and slope is a cost}
+
+The distinction is worth stating precisely because it is the single most
+important structural decision in the cost map.
+
+Consider a cell whose local slope\idx{slope limit} is 28 degrees, just below the angle at
+which the regolith begins to shear. The rover can climb it, but the effort is
+high and the margin is thin. This is a \emph{cost}: the cell is expensive, and
+a route through it is longer or slower, but the route exists.
+
+Now consider a cell with a 40\,cm step up. No amount of care lets a 160\,mm
+wheel climb a 40\,cm step. This is a \emph{gate}: the cell is impassable,
+and the question is not how expensive it is but whether the route through it
+exists at all.
+
+Making everything a cost --- which is what a pure weighted-sum cost function
+does --- is dangerous for a specific reason. With a large enough penalty
+weight, the planner may still choose to cross the impassable step, because the
+penalty is finite and the alternative is very expensive. On Earth that is a
+bad day. On the Moon it is the end of the mission.
+
+So the cost map has two kinds of field, and the planner must treat them
+differently:
+
+\begin{equation}
+c(\mathbf{x}) =
+\begin{cases}
++\infty & \text{if a hard constraint is violated} \\
+w_s s(\mathbf{x}) + w_r r(\mathbf{x}) + w_e e(\mathbf{x}) + w_u u(\mathbf{x}) \\
+& \text{otherwise},
+\end{cases}
+\label{eq:cost}
+\end{equation}
+
+where $s$ is slope, $r$ is roughness, $e$ is an energy term and $u$ an
+uncertainty penalty, and the weights are chosen so that the weighted sum
+never exceeds the cost of an alternative route around the obstacle.
+
+The guarantee that makes this safe is not that the weights are right. It is
+that the hard constraint is enforced by the \emph{search}, not by the
+weighting. A search that prunes cells with infinite cost\idx{infinite cost} will never route
+through them, regardless of what the weights are.
+
+\section{Building the cost from physics, not from habit}
+
+The temptation is to assign costs by feel: slopes cost a bit more, rocks
+cost a lot, soft soil costs more. This produces a map that works on the
+terrain the author had in mind and fails on the terrain they did not.
+
+The alternative is to derive each term from a measurement.
+
+\subsection{Slope from the elevation map}
+
+The local slope follows from the gradient of the elevation map\idx{elevation map}. For a cell
+with a fitted plane $z = ax + by + c$, the slope is $\arctan\sqrt{a^2 + b^2}$
+and the aspect is $\operatorname{atan2}(b, a)$.
+
+The threshold is the regolith's angle of internal friction, which for lunar
+material is taken as roughly 30 to 40 degrees. Below it, the cell is
+traversable, with a cost that rises as the slope approaches the limit. Above
+it, the material shears and the cell is impassable --- not because the wheels
+cannot grip but because the soil beneath them cannot support the load.
+
+This is a useful distinction for a builder to internalise. Slope limits are
+not about the vehicle; they are about the ground. Doubling the number of
+wheels does not help.
+
+\subsection{Step height from the chassis}
+
+As established in Chapter~\ref{ch:metric}, a rigid wheel of radius $r$ can
+climb a step of height roughly $h \lesssim 0.5 r$ under good conditions.
+Yutu-2, with a wheel radius of 0.15\,m, has a published climbable obstacle
+figure of 200\,mm, and a maximum climbable slope of 20 degrees. Those two
+numbers are the Yutu-2's actual chassis capability, measured, and they are
+what its planner was configured against.
+
+For a prototype with a 80\,mm wheel radius, the corresponding step limit is
+about 40\,mm, which is remarkably small --- smaller than many of the rocks
+in an ordinary lunar image. This is the honest reason a small prototype
+cannot drive far without a good perception stack: it is not merely slower, it
+is forced to refuse terrain that a full-scale rover would climb.
+
+\subsection{The thresholds that have actually been used}
+
+The values in this section are not free parameters. They are the settings
+that real rover flight software has used, and quoting them is more useful\cite{nasaBestMobility}
+than quoting a rule of thumb.
+
+The Mars Exploration Rovers and the Mars Science Laboratory treat features
+above roughly 20\,cm as obstacles. MSL's wheel is 0.5\,m in diameter, its
+rocker-bogie can climb obstacles of about 1.5 times the wheel diameter, and
+the mission requirement was a 0.5\,m climb. The world map is built in
+40$\times$40\,cm$^2$ cells, with bogie and differential limits of 17 and
+7 degrees and a pitch and roll limit of $\pm 15$ degrees.
+
+Perseverance's onboard planner, ENav, uses a planning tilt limit that was
+raised in steps from 16 to 20 to 24 degrees against a vehicle tilt limit of
+25 degrees, and its autonomous navigation tolerates slip of up to 80
+percent. The VIPER mission design used a 15 degree slope limit and a 20\,cm
+step limit.
+
+Two of these numbers deserve comment.
+
+The first is the static tip-over limit of 45 degrees for the MER rovers,
+against which the documentation is explicit that \emph{slippage, rather than
+drive torque or stability, is usually the limiting factor}. This is
+precisely the point of Chapter~\ref{ch:terrain}: the limit that binds is
+the soil, not the vehicle.
+
+The second is the 80 percent slip tolerance in Perseverance's autonomous
+navigation. That is a startling number next to Curiosity's average of 6.24
+percent, and it is the clearest available indication of how much the\cite{nasaBestMobility}
+software can tolerate --- and therefore of how much of the safety burden
+the planner, rather than the mechanics, has to carry.
+
+\subsection{Roughness as obstacle density}
+
+Roughness --- the local variance of the elevation --- is a proxy for the
+number of small obstacles in a cell. It matters for a reason that is easy to
+miss: a rough cell is not merely bumpy, it is a cell in which the worst
+obstacle in the neighbourhood is likely to be larger than the mean suggests.
+
+The distribution of obstacle heights within a cell is not centred on its
+mean. A cell whose average roughness is low can still contain one large rock,
+because a single 30\,cm rock in a 10\,cm cell is a severe outlier that the
+mean does not capture.
+
+\subsection{Energy from the terramechanics}
+
+The energy term is derived, not guessed, and it is the subject of
+Chapter~\ref{ch:energy}. Its inputs are the rolling resistance from
+Equation~\ref{eq:rolling}, the slope, and the traction work.
+
+\section{Occlusion: the field that saves the rover}
+
+The occlusion\idx{occlusion field} field records, for each cell, whether the rover has observed
+it, and if so, under what conditions.
+
+The rules are simple and they are conservative:
+
+\begin{enumerate}
+\item A cell that has never been observed has \emph{unknown} cost. The
+default is infinite, and it becomes finite only when observed.
+\item A cell observed only in shadow is \emph{unknown} cost, because the
+illumination was insufficient to measure it.
+\item A cell observed at grazing incidence, where the depth uncertainty
+exceeds the step threshold, is \emph{unknown} cost.
+\item A cell observed with good geometry and adequate illumination has
+finite cost, computed from the measurements.
+\end{enumerate}
+
+This is the mechanism by which the rover refuses to enter a shadow, and it
+is a much better mechanism than trying to detect the obstacles inside the
+shadow. The rover does not need to see into the shadow; it needs to not go
+there until it can.
+
+\begin{deeper}{Why unknown is not free, and not infinite either}
+Making unobserved terrain infinite-cost is safe but not useful: the rover
+would refuse to move at all, because the first metre of any traverse is
+unobserved. The resolution is that the cost map is built \emph{incrementally
+as the rover looks}, and the local planner is allowed to operate on the
+region immediately ahead, which is by construction the region most recently
+observed.
+
+The practical rule is that the local planner's operating region is the
+freshly observed wedge in front of the rover, and the global planner
+operates on the larger, more slowly updated map. The two have different
+staleness characteristics and they are allowed to have different confidence
+levels.
+
+There is a further subtlety about \emph{how} a cell becomes known. A cell
+becomes known when the rover has looked at it with adequate illumination and
+adequate geometry --- not when the rover has driven over it. A cell observed
+from the previous position and now behind a rock is no longer observed, and
+its cost should revert to unknown, because the rover's own body is now
+occluding it.
+
+This matters more on the Moon than on Earth, because the shadows cast by the
+rover's own structure are long, are fixed relative to the sun rather than to
+the vehicle, and move across the terrain as the rover drives. A rover that
+does not track its own shadow will systematically mis-mark a large region of
+the ground it is about to drive over.
+\end{deeper}
+
+\section{The cost map at two scales}
+
+No single cost map serves both the global and the local planner well, and
+trying to use one produces the failure the MER engineers had to fix.
+
+The \textbf{global} map covers hundreds of metres to kilometres. Its
+resolution is coarse --- metres per cell --- because it is built from orbital
+elevation models and from the rover's accumulated map. Its costs are
+dominated by large-scale structure: crater interiors, crater rims, slopes
+over the traction limit, illumination. Its staleness is large: it may be
+based on imagery from an orbital pass taken under completely different
+lighting.
+
+The \textbf{local} map covers tens of metres. Its resolution is fine ---
+centimetres per cell --- because it is built from the rover's own stereo
+imagery. Its costs are dominated by fine structure: individual rocks, pits,
+the traction limit at a local scale. Its staleness is small: it is
+regenerated every frame.
+
+The interface between them is the waypoint. The global planner proposes a
+route in the coarse map; the local planner tries to realise the next
+waypoint in the fine map; and the local planner's refusals feed back into
+the coarse map, which is how a region that the global planner thought was
+fine becomes prohibited.
+
+\section{Testing the cost map}
+
+The cost map is testable in isolation, and it should be.
+
+\begin{itemize}
+\item \textbf{Constraint enforcement.} Generate random elevation maps with
+known impassable cells, run the planner, and assert that no returned path
+touches an impassable cell. This is the test that matters most, and it is
+easy to write.
+\item \textbf{Threshold sensitivity.} Sweep the step-height threshold over
+the range of plausible wheel diameters and confirm that the behaviour changes
+in the expected direction. A planner whose output does not change when the
+chassis changes is not using the chassis.
+\item \textbf{Occlusion handling.} Construct a synthetic scene with a
+shadow across part of the terrain, and assert that the planner's route avoids
+the shadowed cells rather than driving into them.
+\item \textbf{Energy monotonicity.} Assert that the cost of a path is
+non-decreasing as the terrain is made steeper along it. A planner that
+reports a cheaper path up a steeper slope has a bug in its energy term.
+\end{itemize}
+
+\begin{keytakeaways}
+\item Step height is a \emph{gate} and slope is a \emph{cost}. Collapsing
+the two into one weighted sum is unsafe, because a finite penalty can still
+be outweighed by an expensive alternative.
+\item Safety comes from the search pruning infinite-cost cells, not from
+the weights being correct.
+\item Slope limits are properties of the ground, not of the vehicle. The
+angle of internal friction of lunar regolith is roughly 30 to 40 degrees and
+no wheel count changes it.
+\item Step limits are properties of the chassis. Yutu-2, with 0.15\,m
+wheels, has a published climbable obstacle of 200\,mm and a maximum slope of
+20 degrees; a prototype with 80\,mm wheels is limited to about 40\,mm steps.
+\item Roughness is a proxy for the \emph{worst} obstacle in a cell, not the
+mean, because obstacle heights within a cell are not symmetric about their
+mean.
+\item Unobserved terrain is unknown terrain, and unknown is not flat. A
+shadowed cell is unknown, not empty, and the rover's own shadow must be
+tracked so that it does not systematically mis-mark the ground ahead.
+\item The global and local planners need different cost maps at different
+resolutions and different staleness. Using one for both is what produced the
+MER AutoNav deadlock.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A big penalty makes an obstacle impassable."} It makes it
+expensive. Make it infinite and make the search respect infinity.
+\item \textbf{"Harder terrain is just more expensive."} Sometimes it is
+merely expensive. Sometimes it is impossible, and the difference is the
+difference between a long detour and a lost rover.
+\item \textbf{"The rover can see into its own shadow."} It cannot, and
+the shadow moves across the terrain independently of the rover as the sun
+moves.
+\item \textbf{"One cost map at the finest resolution is best."} A
+centimetre-resolution map covering a kilometre is a memory and compute
+liability and is stale everywhere except the few metres in front of the
+rover.
+\end{commonmyths}\cite{nasaBestMobility}

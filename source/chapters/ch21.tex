@@ -1,0 +1,218 @@
+% =====================================================================
+%  Chapter 21
+% =====================================================================
+\chapter{Software}
+\label{ch:software}
+
+The software\idx{software} is the part of this rover that will be rewritten many times,
+and it is the part that has to be legible to whoever is debugging it at two
+in the morning with a rover that will not move.
+
+\section{What the software has to do}
+
+Six functions, in the order in which they must complete within one control
+cycle.
+
+\begin{enumerate}
+\item \textbf{Capture.} Take a stereo pair and an IMU sample, with
+timestamp\idx{timestamping}s, at the frame rate the loop requires.
+\item \textbf{Stereo.} Compute depth and project into the elevation map.
+\item \textbf{Odometry.} Estimate the rover's motion from the images, and
+fuse with the IMU and the encoders.
+\item \textbf{Cost.} Update the traversability cost map, including the
+slip-derived soil strength.
+\item \textbf{Plan.} Run the global planner if the situation requires it,
+and select a local trajectory.
+\item \textbf{Command.} Send wheel velocities, and log everything.
+\end{enumerate}
+
+\section{The loop rate}
+
+The control loop must be fast enough that the rover's motion between
+observations is small. At the prototype's 0.1\,m/s and 15\,Hz, the rover
+moves 6.7\,mm between frames, which is well inside the elevation map's
+resolution.
+
+The tighter constraint is end-to-end latency, not frame rate. If the
+perception pipeline\idx{pipeline} takes 100\,ms to return a depth map, then the depth map
+describes where the ground was 100\,ms ago, and at 0.1\,m/s that is 10\,mm
+of error in the ground plane --- which is small, but which compounds with
+every other error and which is invisible in a bench test.
+
+The rule for a prototype is: \textbf{measure the end-to-end latency of the
+perception pipeline and put the number in the log}. An unmeasured latency is
+a latency that will be discovered to be 400\,ms on the day the rover first
+meets a slope.
+
+\section{Framework choice}
+
+\subsection{The case against ROS for a first prototype}
+
+ROS 2\idx{ROS 2} Jazzy Jalisco is a sound choice for a production system. It is Tier 1
+for arm64 with debs and archives, it has an end-of-life date of May 2029, and
+Nav2\idx{Nav2} provides the navigation stack this book's architecture resembles.
+
+It is also a large dependency to take on before anything works, and Nav2's
+own requirements documentation publishes no minimum CPU or RAM figure ---
+practical guidance is 4 cores and 4\,GB minimum, 8\,GB comfortable, and a
+USB 3 camera interface.
+
+For a first prototype, the recommendation is to \textbf{write the stack as
+one Python process}, with the stages as functions and a single loop:
+
+\begin{itemize}
+\item Capture, timestamp, visual odometry, IMU and encoder fusion, and
+waypoint following, in one process.
+\item Add ROS 2 one node at a time afterwards, when the behaviour is
+understood and stable, keeping the camera and the SLAM in plain Python
+where possible.
+\end{itemize}
+
+The counter-argument is real and should be stated: the cost of the single
+process is that it has no natural fault isolation, and a crash in the
+perception stage takes the whole rover down. The mitigation is to make the
+stages separately callable and separately testable, which is the same
+discipline as making the planner separately testable.
+
+\subsection{Running Nav2}
+
+For a rover that has graduated beyond the first prototype, the mapping is
+direct. The \texttt{robot\_state\_publisher} node\idx{node} publishes the
+transform tree; \texttt{robot\_localization} fuses the IMU, the wheel
+odometry and the visual odometry into a single pose; \texttt{slam\_toolbox}
+builds the map; and \texttt{nav2} provides the planner and the controller
+that correspond to Chapters~\ref{ch:global} and~\ref{ch:local}.
+
+On a Raspberry Pi, the Cyclone DDS implementation is the more reliable choice
+for discovery, and storage should be on NVMe rather than on the SD card,
+since the Pi's PCIe is version 2.0 with a single lane.
+
+\section{Structure}
+
+A layout that keeps the correspondence with the chapters of this book:
+
+\begin{verbatim}
+rover/
+  perception/
+    stereo.py        depth and elevation map
+    odom.py          visual odometry
+    detect.py        obstacle and crater detection
+  state/
+    fusion.py        IMU + encoder + VO filter
+    costmap.py       traversability cost map
+  planning/
+    global_plan.py   A* / D* Lite on the cost map
+    local_plan.py    trajectory scoring and veto
+  control/
+    drive.py         wheel velocity control
+    safety.py        limits, watchdog\idx{watchdog}, emergency state
+  util/
+    time.py          clock and timestamping
+    log.py           structured logging\idx{logging}
+\end{verbatim}
+
+The directory names match the chapter structure deliberately. When
+something goes wrong, the question is always \emph{which stage}, and a
+structure that mirrors the book's argument answers that question without
+a lookup.
+
+\section{The things that must be right}
+
+\subsection{Timestamping}
+
+Every measurement carries a timestamp, taken at the moment of capture and
+not at the moment of processing. The camera's capture timestamp is used
+rather than the time the frame reached user space, because the latter is
+jittered by the pipeline by an amount comparable to the whole tolerance
+budget.
+
+This is unglamorous and it is the single most common cause of a
+visual-odometry implementation that works on a bench and fails on a moving
+rover.
+
+\subsection{Logging}
+
+Every cycle logs: the pose, the covariance of the pose, the number of
+depth points, the number of cells updated, the commanded velocity, the
+measured current per motor, the slip estimate, the selected trajectory, and
+the time spent in each stage.
+
+The slip estimate and the per-stage timings are the two that will not be
+thought of and will be the two that are needed. The current measurement per
+motor is the direct measurement of tractive force, and logging it is what
+makes the slip-based soil-strength map possible.
+
+\subsection{Determinism}
+
+The perception stack should be determin\idx{determinism}istic given the same input. This
+matters more than it sounds, because the only practical way to debug a
+perception bug is to reproduce it, and a non-deterministic pipeline cannot
+be reproduced.
+
+\subsection{The watchdog}
+
+Every stage has a timeout, and a stage that exceeds its timeout causes the
+stage's output to be treated as unavailable rather than as stale. This
+matters because the correct response to a missing depth map is to refuse to
+drive, and the incorrect response is to drive using the last one.
+
+\section{Putting the pieces together}
+
+The full cycle, in code-like form:
+
+\begin{enumerate}
+\item Take a stereo pair and an IMU sample; record the capture timestamps.
+\item Compute the disparity map; reject cells failing the left-right
+consistency check.
+\item Project the valid depth into the elevation map, updating each cell's
+height and its variance.
+\item Update the odometry: match the current image against the previous
+one, solve for the motion, and fuse with the IMU and the encoders.
+\item Compute the slip from the odometry and the encoders; use it to
+update the soil-strength estimate in the cost map.
+\item Mark cells that were not observed, or observed in shadow, as unknown.
+\item If the global plan is stale, or the current waypoint is unreachable,
+run the global planner.
+\item Generate candidate trajectories; veto any that cross an impassable
+cell or an unknown cell.
+\item Score the survivors on progress, cost and uncertainty; select the
+best.
+\item Command the wheel velocities; log everything.
+\end{enumerate}
+
+Step 8 deserves one more sentence of emphasis, because it is where the
+safety property lives: \textbf{an unknown cell is treated exactly as an
+impassable one}. There is no separate handling for unknown terrain, because
+the code path for unknown terrain is the code path for forbidden terrain,
+and one path is much easier to verify.
+
+\begin{keytakeaways}
+\item The loop has six stages: capture, stereo, odometry, cost, plan,
+command. Each must complete inside the cycle, and each must be separately
+callable and separately testable.
+\item For a first prototype, one Python process with the stages as
+functions beats a ROS 2 installation. Add ROS 2 later, one node at a time.
+\item Timestamp at capture, never at processing. This is the most common
+cause of a visual odometry that works on a bench and fails in motion.
+\item Log the slip, the per-stage timings and the per-motor current. The
+current is the direct measurement of tractive force.
+\item Every stage has a timeout, and a timeout means the output is
+\emph{unavailable}, not stale.
+\item Unknown terrain is treated exactly as impassable terrain. One code
+path, not two.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"ROS 2 is required for a rover."} It is required for a
+production system with many nodes. It is not required for a machine that
+demonstrates navigation, and adopting it early delays the first working
+drive.
+\item \textbf{"Logging everything slows the loop."} Structured logging of
+a dozen fields at 15\,Hz is negligible. Logging images is not, and the
+distinction matters.
+\item \textbf{"A stale depth map is nearly as good as a fresh one."} It is
+not, and the difference is invisible until the rover meets a slope at
+speed.
+\item \textbf{"If the code is in one process, a crash loses everything."} It
+does, which is why the stages are separate functions with separate tests.
+\end{commonmyths}

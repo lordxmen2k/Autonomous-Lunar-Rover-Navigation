@@ -1,0 +1,308 @@
+% =====================================================================
+%  Back matter
+% =====================================================================
+
+% ---- Conclusion --------------------------------------------------------
+\chapter*{Conclusion: What It Takes}
+\addcontentsline{toc}{chapter}{Conclusion: What It Takes}
+
+A rover that drives itself across the Moon is a stack of four things, and it
+fails at the interfaces.
+
+It begins with \textbf{light}. A sun at ten degrees, a sky with no
+atmosphere to scatter it, and a surface that reflects it back without much
+help. Everything after this point is downstream of getting a clean measurement
+of what is in front of the wheels.
+
+It continues with \textbf{metric depth}. Monocular vision gives you what
+something \emph{is} --- rock, crater rim, shadow, ejecta --- but not how far
+away it is. Traversal is a metric decision: a boulder that is 30 cm across is
+a thing to drive around and one that is 3 m across is a thing to plan around.
+Stereo triangulation, or a laser, or a carefully constrained motion model, has
+to supply that scale.
+
+It moves through \textbf{a cost}. The terrain is reduced to a number attached
+to each cell: how hard it is to drive there, in energy, in risk, in the
+probability of being stuck. That number is where the planetary science
+becomes engineering, because the planner can only be as good as the honesty of
+the cost function underneath it. A cost function that prices a crater rim at
+its orbital appearance rather than at its ground truth will send a rover into
+a trap, and the trap that is hardest to survive is the one you drove into
+voluntarily.
+
+It ends with \textbf{a machine}. A chassis that keeps six wheels on the
+ground over a 30 cm rock, motors with enough torque to climb a slope the
+regolith allows, an energy budget that closes on a single source of power, and
+a thermal design that survives the fourteen-day night. Every one of these is
+solved by something that has already flown, and that is exactly why the
+machine is not the hard part.
+
+What makes the system hard is that these four things are coupled. The
+lighting sets the depth error, the depth error sets the cost map, the cost
+map sets the route, the route sets the energy demand, the energy demand sets
+the duty cycle, and the duty cycle sets how much of the battery is left when
+the next crater appears. A robot that navigates badly is usually not failing
+in the part you are looking at.
+
+The prototype in this book is built to expose those couplings rather than to
+hide them. It is small enough to build, and honest enough to fail informatively
+when the model and the machine disagree. That disagreement is the thing worth
+owning, because the Moon will produce more of it than any amount of
+simulation will.
+
+\newpage
+
+% ---- Glossary ---------------------------------------------------------
+\chapter*{Glossary}
+\addcontentsline{toc}{chapter}{Glossary}
+
+\begin{description}[style=nextline,leftmargin=0pt,font=\normalfont\bfseries\color{txt},itemsep=3.5pt]
+
+\item[Apparent.] An obstacle's apparent size, as seen by a camera, when the
+camera's distance to it is unknown. Apparent size is all that monocular vision
+provides; metric size requires triangulation or a known reference.
+
+\item[Bekker parameters.] A pair of coefficients describing how a soil resists
+a wheel: the \emph{cohesive modulus} $c$, in pascals, and the \emph{frictional
+modulus} $k_\varphi$, in pascals per millimetre, together with the deformation
+exponent $n$. The combined modulus $k = (c/b) + k_\varphi$ sets how far a
+wheel of width $b$ sinks under a given load.
+
+\item[Bird's-eye view (BEV).] A representation of the world projected onto
+the ground plane, with height encoded as colour. A BEV image preserves the
+metric structure of a scene in a way a perspective image does not, which is
+why rover planners frequently work in it.
+
+\item[Cost of transport (COT).] The energy a locomoting system spends per
+unit of mass, distance and gravity, $COT = P/(mgv)$. A COT of 1 means the
+system spends exactly the energy of lifting its own weight once over the
+distance travelled. Lower is more efficient.
+
+\item[Crater rim.] The raised, often steepened ring of material around an
+impact crater. Its slope is frequently gentler than the crater interior and
+its profile varies with crater age and target properties, which is why rim
+traversability must be measured rather than assumed.
+
+\item[Drawbar pull.] The horizontal force a vehicle must develop to move
+against soil resistance. Measured on a test rig as the tension in a drawbar
+attached to the vehicle.
+
+\item[Differential.] A bar linking the left and right rocker arms of a
+rocker-bogie suspension, constraining them to tilt by equal and opposite
+angles so that the body stays level.
+
+\item[Differential-angle.] The angle of the rocker arms relative to the body.
+A large differential angle means a wheel is climbing; a small one means the
+terrain ahead is flat.
+
+\item[Drawbar-pull efficiency.] The ratio of the work done against soil
+resistance to the energy delivered to the wheels.
+
+\item[Field D*]. An incremental global planner that repairs its search tree
+around the robot as new information arrives, rather than replanning from
+scratch. It was the global planner on the Mars Exploration Rovers.
+
+\item[GESTALT.] \emph{Grid-based Estimation of Surface Traversability Applied
+to Local Terrain}. The local planner on the Mars Exploration Rovers, which
+generated candidate arcs across a local terrain model and voted on them.
+
+\item[Global illumination.] The general distribution of light on a scene,
+including light reflected from surrounding terrain. On the Moon, with no
+atmosphere, it is dominated by direct sunlight and by strong bounce from
+bright regolith, and it changes the apparent brightness of a rock shadow.
+
+\item[Grouser.] A raised rib on a wheel, cut to give the wheel grip on soft
+soil. Grousers are what allow a lunar wheel to bite rather than shear.
+
+\item[Odometry.] Dead reckoning from wheel rotations and, crucially, from
+visual motion of the terrain. Odometry on the Moon is the only position
+estimate available between fixes.
+
+\item[Path cost.] The accumulated cost of a route, where the cost of each
+segment is that segment's terrain cost multiplied by its length.
+
+\item[Regolith.] The layer of unconsolidated material covering the lunar
+surface: soil, broken rock, and impact debris, from centimetres to many metres
+deep.
+
+\item[Regolith simulant.] A terrestrial material made to approximate the
+mechanical and, where possible, optical properties of lunar regolith, for
+wheel testing. JSC-1A and GRC-1 are the standard examples.
+
+\item[Rocker-bogie.] A six-wheel suspension with a rocker arm per side, a
+bogie carrying the middle and rear wheels, and a differential between the
+rockers. It keeps all six wheels in contact over obstacles while holding the
+body level.
+
+\item[Roving.] A series of individual wheel placements between which the
+rover stops and re-evaluates. MER rovers typically rove tens of metres per
+traverse.
+
+\item[Simulant, GRC-1.] A crushed-basalt simulant developed for studying
+wheel trafficability, with strength and friction parameters close to lunar
+regolith.
+
+\item[Simulant, JSC-1A.] A simulant fired at high temperature to mimic the
+fusion crust of lunar soil, widely used for handling and optical studies.
+
+\item[Slip.] The difference between the distance a wheel rolls and the
+distance the vehicle actually travels. Average rover slip on Curiosity was
+6.24 percent, with a worst observed value of 98.7 percent.
+
+\item[Terrain-relative navigation.] Navigation referenced to features in the
+terrain rather than to an absolute global frame, which is how a rover finds
+its way when no global positioning signal exists.
+
+\item[Traversability.] A measure of how safely and efficiently a vehicle can
+cross a piece of ground, assembled from slope, roughness, step height, and
+the risk of entrapment.
+
+\item[Visual odometry (VO).] Estimating a vehicle's motion by tracking
+terrain features between successive camera images, used on Mars rovers to
+correct the position that wheel odometry alone gets wrong in soft soil.
+
+\end{description}
+
+\newpage
+
+% ---- Notes and references ---------------------------------------------
+\chapter*{Notes and References}
+\addcontentsline{toc}{chapter}{Notes and References}
+
+\noindent
+Full citations for every source relied on, with the specific claim each one
+supports, are given in the source ledger carried with the manuscript. The
+works below are those cited directly in the text.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{stentz2004} A. Stentz and D. Ferguson, Improved Path Planning Onboard the Mars Exploration Rovers NASA Jet Propulsion Laboratory, 2004 . ntrs.nasa.gov.
+\bibitem{stentz2006} A. Stentz and D. Ferguson, A D* Lite Algorithm for Planning-Based Autonomy Journal of Field Robotics, 2006 . doi:10.1002/rob.20109.
+\bibitem{carsten2007} J. Carsten, A. Rankin, D. Ferguson and A. Stentz, Path Planning on Board the Mars Exploration Rovers IEEE Aerospace Conference, 2007 . doi:10.1109/AERO.2007.352683.
+\bibitem{biesiadecki2007} J. Biesiadecki and others, Robust, Flexible Motion Control for the Mars Explorer Rovers NASA Jet Propulsion Laboratory, 2007 . ntrs.nasa.gov.
+\bibitem{nasa2024viper} NASA, NASA Ends VIPER Project, Continues Moon Exploration Release 24-094, 17 July 2024 . nasa.gov.
+\bibitem{nasa2025viper} NASA, NASA Selects Blue Origin to Deliver VIPER Rover 19 September 2025 . nasa.gov.
+\bibitem{nasaOpportunity} NASA Science, Opportunity . science.nasa.gov.
+\bibitem{nasaPerseverance} NASA Science, Perseverance Rover Components . science.nasa.gov.
+\bibitem{zhang2024yutu} Authors of the Yutu-2 digital-twin study, Lunar rock investigation and tri-aspect characterization of lunar farside regolith by a digital twin Nature Communications, 2024 . nature.com.
+\bibitem{zhang2020change} Zhang and others, The radioisotope thermal power system on the Chang'E 4 mission Science Advances 6(39):eaaz1334, 2020 . doi:10.1126/sciadv.aaz1334.
+\bibitem{bekker1969} M. G. Bekker, Introduction to Terrain-Vehicle Systems University of Michigan Press, Ann Arbor, 1969 .
+\bibitem{wong2010} J. Y. Wong, Terramechanics and Off-Road Vehicle Engineering, 2nd edition Butterworth-Heinemann, 2010 .
+\bibitem{gromov1996} V. V. Gromov, G. Heiken, S. W. Johnson, G. L. Kulcinski, J. K. Mitchell, H. H. Schmitt and R. F. Scott, Trafficability of Lunar Micro Rovers (Part 3) Lunar Geotechnical Institute Technical Report TR96-01, 1996 .
+\bibitem{glenn2016} NASA Glenn Research Center, Drawbar Pull (DP) Procedures for Testing Exploration Vehicles 2016 . ntrs.nasa.gov.
+\bibitem{carrier1991} W. D. Carrier and others, The Lunar Regolith Cambridge University Press, 1991 .
+\bibitem{apolloLRV} M. C. Carr, Analysis of the Lunar Rover Vehicle mobility system Journal of the Lunar and Planetary Institute / MSFC-LRV study . apollojournals.org.
+\bibitem{mittlefehldt2025} A. Mittlefehldt and others, Curiosity: Mobility and Visual Odometry Statistics 2025 .
+\bibitem{loew2019} M. Loew and others, Boulder Detection Using Artificial Intelligence IEEE Transactions on Geoscience and Remote Sensing, 2019 . doi:10.1109/TGRS.2018.2885280.
+\bibitem{aussel2025} A. Aussel and others, A Quasi-Global Inventory of Lunar Boulders from Machine Learning Journal of Geophysical Research: Planets, 2025 . doi:10.1029/2025JE008981.
+\bibitem{castro2024} Castro and others, Rock, Pebble and Crater Detection for Lunar Rover Navigation International Symposium on Planetary Robotics, 2024 . doi:10.1109/iSpaRo60631.2024.10687946.
+\bibitem{fraccaro2026} M. Fraccaro and others, A Foundation Model for Lunar Science arXiv:2609.13283 . doi:arXiv:2609.13283.
+\bibitem{omnilrs2023} Authors of OmniLRS, OmniLRS: A Synthetic Lunar Realism Simulator arXiv:2309.08997 . doi:arXiv:2309.08997.
+\bibitem{thomas2025} Thomas, Montalvo and Walton, Monocular Height Estimation from Crater Shadows Lunar and Planetary Science Conference 2025, abstract 2453 .
+\bibitem{stoken2023} Stoken and others, Detecting Lunar Boulders from Their Shadows Lunar and Planetary Science Conference 2023, abstract 2663 .
+\bibitem{lunanet2020} Downes, Steiner and How, LunaNet: A Lunar Terrain Image Detector AIAA SciTech Forum, 2020 . doi:10.2514/6.2020-1838.
+\bibitem{lucid2026} Inal, Navard and Yilmaz, LUCID: A Lunar Captioning and VQA Dataset arXiv:2603.24696 . doi:arXiv:2603.24696.
+\bibitem{kolvenbach2017} H. Kolvenbach, M. Breitenstein, C. Gehring and M. Hutter, Scalability Analysis of Legged Robots for Space Exploration 68th International Astronautical Congress, IAC-17-17.D3.3.5, 2017 . doi:10.3929/ethz-b-000183684.
+\bibitem{gianoglou2022} Gianoglou and others, SpaceBok: A Legged Rover for Planetary Exploration Field Robotics, 2022 . doi:10.55417/fr.2022030.
+\bibitem{carla2026} CARLA, CARLA 1.0 Release Notes 17 November 2026 . carla.org.
+\bibitem{isaaclab2025} Mittal and others, Isaac Lab: A GPU-Accelerated Simulation Framework for Multi-Modal Robot Learning arXiv:2511.04831 . doi:arXiv:2511.04831.
+\bibitem{nasaDust} NASA, The Lunar Dust Challenge . ntrs.nasa.gov.
+\bibitem{nasastd1008} NASA, NASA-STD-1008: Lunar Dust Effects on Spacecraft 2021 . standards.nasa.gov.
+\bibitem{deepmoon} Authors of DeepMoon, DeepMoon and the LROC Crater Catalogue . github.com/silburt/DeepMoon.
+\bibitem{vla2026} Authors of the VLA latency study, How Fast Can I Run My VLA? Demystifying VLA Inference Latency arXiv:2602.18397 . doi:arXiv:2602.18397.
+\bibitem{voxel51} Voxel51, VLA Models Compared: OpenVLA, pi0, GR00T, SmolVLA and more . voxel51.com.
+\bibitem{nasaBestMobility} NASA, Rover Mobility Best Practices . ntrs.nasa.gov.
+\end{thebibliography}
+
+\newpage
+
+% ---- Further reading ---------------------------------------------------
+\chapter*{Further Reading}
+\addcontentsline{toc}{chapter}{Further Reading}
+
+The following are the places a serious builder of this machine goes next. They
+are listed because the book above cannot carry all of them, not because they are
+second-best.
+
+\textbf{Planetary robotics.} \emph{Planetary Robotics: An Introduction} by
+Mark M. Hofmann and JPL colleagues, and \emph{Introduction to Autonomous
+Mobile Robots} by Siegwart, Nourmohammadi and Wermter, cover the algorithmic
+side in more depth than a practical book can. For the state of the art in
+planetary navigation specifically, the Mars Exploration Rover and Mars Science
+Laboratory flight software papers remain the most complete public description
+of a working autonomous navigation system anywhere.
+
+\textbf{Terramechanics.} Bekker's two volumes are old and still the
+foundation; Wong's \emph{Terramechanics and Off-Road Vehicle Engineering} is
+the modern working reference. The Apollo-era reports of the Lunar Geotechnical
+Institute remain surprisingly readable and are the best public quantitative
+source on lunar regolith trafficability.
+
+\textbf{Vision.} \emph{Computer Vision: Algorithms and Applications} by
+Szeliski is the general reference. For the specific problem of driving on
+planetary terrain, the stereo and visual-odometry literature of the Mars
+rovers is the most relevant body of work.
+
+\textbf{Simulators.} NASA's \emph{Simulation and Analysis of Lunar
+Surface Operations}, the JPL and Gazebo lunar world files, and the CARLA
+Autonomous Driving Simulator documentation together cover the ground a
+prototype can be tested on before hardware exists.
+
+\textbf{Regolith simulant.} The Lunar Geotechnical Institute's reports on
+JSC-1A and GRC-1 remain the practical guide to buying and using simulant, and
+the NASA Glenn drawbar-pull procedures describe how to test a wheel against it
+in a way that means something.
+
+\newpage
+
+% ---- Index -------------------------------------------------------------
+\printindex
+
+\newpage
+
+% ---- Acknowledgments ---------------------------------------------------
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+
+Every number in this book that is not an original computation is somebody
+else's work, and the effort here was mostly in finding those works and reading
+them properly. The Mars Exploration Rover flight software team's willingness
+to publish their planner in detail made most of Part III possible; the Lunar
+Geotechnical Institute's willingness to publish a 1996 trafficability report in
+full made most of Part IV's energy model possible; and the ETH Zurich space
+robotics group's comparative analysis of legged and wheeled systems made the
+platform decision in Chapter 13 a measurement rather than an opinion.
+
+The crater catalogue that underpins Figures 1 to 4 was assembled from Lunar
+Reconnaissance Orbiter imagery by the DeepMoon project and published openly.
+The mission pages of NASA, ESA, the China National Space Administration and
+JAXA were the reference for every hardware specification quoted here.
+
+Thanks are owed to the people who build machines for a living and then explain
+how they broke.
+
+\newpage
+
+% ---- About the author --------------------------------------------------
+\chapter*{About the Author}
+\addcontentsline{toc}{chapter}{About the Author}
+
+\noindent
+\textbf{Gerald Enrique Nelson Mc Kenzie} is the founder of Tico Internet LLC and
+writes on the engineering of systems that have to work when nobody is watching:
+autonomous vehicles, machine-checked proof, and the software that carries both
+from an idea to a machine that runs.
+
+He is the author of a series of technical books published under open licence,
+each written to be read by a person who is serious but not yet an expert, and
+each carrying the mathematics in full rather than in summary.
+
+\vfill
+\begin{center}
+\begin{tabular}{l}
+\textbf{Gerald Enrique Nelson Mc Kenzie}\\
+Tico Internet LLC\\
+\texttt{\bookDOI}\\
+\bookEdition
+\end{tabular}
+\end{center}

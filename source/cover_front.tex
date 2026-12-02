@@ -1,0 +1,91 @@
+% =====================================================================
+%  Front cover — Autonomous Lunar Rover Navigation
+%  Typeset standalone at the 6 x 9 in trim, full bleed.
+%  Vertical positions are in inches measured from the foot of the page.
+% =====================================================================
+\documentclass{article}
+\usepackage[paperwidth=6in,paperheight=9in,margin=0pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\setmainfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setsansfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setmonofont{DejaVu Sans Mono}[
+  UprightFont={DejaVu Sans Mono}, BoldFont={DejaVu Sans Mono Bold},
+  Ligatures={TeX}]
+
+% The artwork is a pale lithographic print, so the cover type is set dark
+% against the sky and light against the scrimmed foreground. The accent is
+% the one saturated colour in the palette.
+\definecolor{ink}{HTML}{14110E}
+\definecolor{accent}{HTML}{2E6B78}
+\definecolor{accentlight}{HTML}{7FC8D8}
+\definecolor{txt}{HTML}{EDE7DE}
+\definecolor{dim}{HTML}{A29786}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay]
+  % ---- the plate, full bleed --------------------------------------------
+  \node[anchor=south west,inner sep=0] at (current page.south west)
+    {\includegraphics[width=\paperwidth,height=\paperheight]{../figures/cover_front_art.jpg}};
+
+  % ---- title, in the open sky -------------------------------------------
+  \node[anchor=south west,inner sep=0,text=accent] at ([xshift=0.60in,yshift=8.46in]current page.south west)
+    {\fontsize{7.0}{8.4}\selectfont\sffamily\bfseries
+     \addfontfeatures{LetterSpace=18}A ROVER THAT DRIVES ITSELF};
+
+  \node[anchor=south west,inner sep=0,text=ink] at ([xshift=0.60in,yshift=8.00in]current page.south west)
+    {\fontsize{30.5}{35}\selectfont\sffamily\bfseries AUTONOMOUS};
+
+  \node[anchor=south west,inner sep=0,text=ink] at ([xshift=0.60in,yshift=7.55in]current page.south west)
+    {\fontsize{30.5}{35}\selectfont\sffamily\bfseries LUNAR ROVER};
+
+  \node[anchor=south west,inner sep=0,text=accent] at ([xshift=0.60in,yshift=7.10in]current page.south west)
+    {\fontsize{30.5}{35}\selectfont\sffamily\bfseries NAVIGATION};
+
+  \fill[accent] ([xshift=0.60in,yshift=6.99in]current page.south west)
+         rectangle ([xshift=5.40in,yshift=7.02in]current page.south west);
+
+  \node[anchor=south west,inner sep=0,text=ink,align=left] at ([xshift=0.60in,yshift=6.56in]current page.south west)
+    {\fontsize{10.2}{13}\selectfont\sffamily
+     Vision-Based Route Planning, Obstacle Avoidance,\\and a Buildable Prototype Platform};
+
+  \node[anchor=south west,inner sep=0,text=ink,align=left] at ([xshift=0.60in,yshift=6.18in]current page.south west)
+    {\fontsize{8.6}{11.5}\selectfont\sffamily\itshape
+     It is told where to go. It finds its own way there.\\It refuses the craters it cannot leave.};
+
+  % ---- credits, over the scrimmed foreground -----------------------------
+  \node[anchor=south west,inner sep=0,text=accentlight] at ([xshift=0.60in,yshift=2.16in]current page.south west)
+    {\fontsize{8.4}{10}\selectfont\sffamily On vision, wheels, and the Moon};
+
+  \node[anchor=south west,inner sep=0,text=txt] at ([xshift=0.60in,yshift=1.92in]current page.south west)
+    {\fontsize{12.4}{14.5}\selectfont\sffamily\bfseries GERALD ENRIQUE};
+
+  \node[anchor=south west,inner sep=0,text=txt] at ([xshift=0.60in,yshift=1.71in]current page.south west)
+    {\fontsize{12.4}{14.5}\selectfont\sffamily\bfseries NELSON MC KENZIE};
+
+  \fill[accentlight] ([xshift=0.60in,yshift=1.44in]current page.south west)
+         rectangle ([xshift=1.16in,yshift=1.463in]current page.south west);
+
+  \node[anchor=south west,inner sep=0,text=dim,align=left] at ([xshift=0.60in,yshift=0.62in]current page.south west)
+    {\fontsize{8.2}{11.4}\selectfont\sffamily
+     \textcopyright\ 2026 Gerald Enrique Nelson Mc Kenzie\\
+     Tico Internet LLC\\
+     2026 First Edition\\
+     Apache License 2.0\\
+     DOI 10.5281/zenodo.24750531};
+\end{tikzpicture}
+\end{document}

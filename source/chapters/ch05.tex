@@ -1,0 +1,310 @@
+% =====================================================================
+%  Chapter 5
+% =====================================================================
+\chapter{The Metric Problem}
+\label{ch:metric}
+
+A camera tells you what is in front of you. It does not tell you how far away
+it is, unless you give it a second viewpoint and let it triangulate, or unless
+you give it a ruler. On the Moon, this is not a convenience. Every decision
+the rover makes about whether to proceed depends on a distance, and the
+distances that matter are exactly the ones a monocular\idx{monocular vision} camera cannot supply.
+
+This chapter is about turning images into metric terrain, and about the
+specific failure modes of doing so in vacuum, at low sun angles, on a
+surface with very little texture.
+
+\section{Why monocular vision is not enough}
+
+Suppose a forward-facing camera on a rover sees a dark shape against the
+regolith ahead. It is plainly a rock --- shape, shading and context all say
+so, and a modern segmentation network will label it correctly. The rover now
+knows there is a rock. Does it know whether it can drive over it?
+
+Not from the image alone. The apparent size of the rock in the image
+constrains its size only in combination with its distance, and the distance
+is the unknown. A rock that subtends 100 pixels might be 10\,cm across and
+2\,m away, or 40\,cm across and 8\,m away. The first is a bump; the second
+is an impassable wall. The image does not distinguish them.
+
+This is the scale ambiguity\idx{scale ambiguity} of single-view reconstruction, and on Earth it is
+usually resolved by a learned prior --- the model \emph{knows} that rocks of
+a given apparent size at a given context are usually a certain real size.
+That prior is exactly what a lunar rover cannot afford to rely on, because
+the distribution of objects on the Moon is not represented in any terrestrial
+training set.
+
+\begin{deeper}{What scale ambiguity does to a safety decision}
+Consider the decision rule a rover needs: proceed if the obstacle is
+shorter than the wheel radius, refuse if it is taller.
+
+With a monocular camera and a learned size prior, the classifier produces a
+probability distribution over obstacle height rather than a value. That
+distribution has a tail. When the distribution says there is a 10 percent
+chance the obstacle is 30\,cm tall, a rule that proceeds on the most likely
+value will proceed 10 percent of the time into a situation from which the
+rover may not be able to back out.
+
+The safe rule is not "proceed if the rock is probably small". It is "proceed
+only if the rock is small with high confidence", because the asymmetry is
+severe: the cost of refusing a drivable rock is one extra traverse, and the
+cost of driving onto a fatal one is the rover.
+
+\end{deeper}
+
+\section{Stereo triangulation}
+
+Stereo vision supplies the missing scale by measuring disparity\idx{disparity}. A point
+appearing at image coordinate $u_L$ in the left camera and $u_R$ in the right
+camera has disparity
+
+\begin{equation}
+d = u_L - u_R = \frac{f B}{Z},
+\label{eq:disparity}
+\end{equation}
+
+where $f$ is the focal length\idx{focal length} in pixels, $B$ the baseline\idx{baseline} and $Z$ the depth.
+Inverting gives the depth directly,
+
+\begin{equation}
+Z = \frac{f B}{d},
+\label{eq:depth}
+\end{equation}
+
+and, with the principal point known, the full three-dimensional point.
+
+For a rover this is not a marginal benefit. Equation~\ref{eq:depth} shows
+that depth error is governed by disparity error, and that the two ways of
+reducing it are to increase the baseline and to reduce the disparity
+uncertainty. Doubling the baseline halves the depth error at fixed disparity
+uncertainty, which is why a rover's stereo\idx{stereo vision} rig has a baseline set by the
+chassis width rather than by the camera modules.
+
+\subsection{The baseline problem}
+
+If the baseline is set by the chassis --- say 200\,mm between two cameras
+mounted at the edges of the front deck --- then the two cameras cannot be
+mounted independently, and the disparity at a given depth is fixed by the
+geometry. The consequence is that the depth resolution degrades as the square
+of depth, and that close objects need careful attention: a rock 1\,m away
+in a 200\,mm baseline has a disparity of about 40 pixels for a 160-pixel
+focal length, which is comfortable. A rock at 5\,m has a disparity of 8
+pixels, which is marginal, and at 10\,m it is 4 pixels.
+
+\subsection{What breaks stereo on the Moon}
+
+Four things, in rough order of severity.
+
+\textbf{Textureless regions.} Stereo matching requires features to
+correlate between the two views. The lunar surface in the mid-field is
+regolith with almost no albedo variation at the scale of individual
+facets, and at low sun angles the surface is either fully lit or fully
+shadowed with nothing in between. A region of uniform shadow has no features
+at all, and stereo returns nothing --- not a wrong answer, nothing. This is
+why the local planner must treat \emph{missing} depth differently from
+\emph{flat} depth.
+
+\textbf{Hard shadows.} With no skylight, the shadow boundary is a sharp
+step from one illumination level to another. A stereo matcher that slides a
+window across that boundary will find strong but spurious correspondences,
+because the shadow edge is a high-contrast feature that appears in both
+images at slightly different positions. The result is a band of corrupted
+depth exactly along the shadow boundary, which is exactly where an obstacle
+edge is likely to be.
+
+\textbf{Low sun angle.} When the sun is near the horizon, shadows are long
+and every vertical feature casts one. A rock's shadow may be five times its
+height, and the shadowed area behind the rock is invisible. A stereo pair
+sees the sunlit face and the shadow and no depth in between.
+
+\textbf{Rolling shutter.} This one is a hardware choice rather than an
+environmental one, but it is decisive enough to be worth stating as a
+design constraint rather than a warning.
+
+A rolling-shutter sensor reads the image out row by row over a readout time
+$t_r$, typically 10 to 30\,ms. During that window the sensor is moving at
+velocity $v$, so each row is captured at a slightly different position and
+the image is \emph{sheared}. A left and right camera shear by slightly
+different amounts, because they are displaced by the baseline, and the
+resulting disparity error is proportional to $v B t_r / Z^2$ --- it grows
+linearly with speed and quadratically with the square of depth.
+
+The arithmetic is not subtle. At a modest 0.1\,m/s with a 20\,ms readout,
+the shear is 2\,mm, which is tolerable. At 1\,m/s it is 20\,mm, and depth
+measurement at close range --- the range at which obstacle assessment
+matters --- degrades badly. Above roughly 0.3\,m/s, or whenever metric depth
+is required at close range, a global shutter\idx{global shutter} is not an optimisation. It is a
+requirement.
+
+This is why the RPi Camera Module 3, which uses a rolling-shutter IMX708, is
+unsuitable for a rover's stereo rig, and why the separate IMX296 global
+shutter part exists. The same constraint eliminates pairs of rolling-shutter
+cameras wherever the baseline is wide.
+
+\section{Alternatives to stereo}
+
+\subsection{Laser ranging}
+
+A laser rangefinder measures depth directly and accurately, and does not care
+about texture or about shadows as long as the reflected spot lands where it
+is aimed. Its problems are power, size, and dust: the beam has to be
+returned off a surface whose reflectance is uncertain, and the optical
+window fouls.
+
+For a prototype whose budget is a few hundred dollars and whose purpose is to
+demonstrate autonomous vision navigation, a laser is not the primary sensor.
+It is a good secondary sensor for the cases where stereo fails --- the
+shadowed region immediately ahead, where a short laser burst can confirm
+whether there is an obstacle even when the camera cannot see one.
+
+\subsection{Structured light and active stereo}
+
+Active depth cameras project a pattern and measure its deformation. They work
+in complete darkness, which on the Moon means they work through the
+fourteen-day night, and they do not depend on scene texture. Their problems
+are power, the additional surface they present to dust, and the fact that
+the projected pattern is itself a specular-reflection nightmare on a surface
+with a strong opposition effect.
+
+\subsection{Motion-based structure}
+
+A single camera moving through a scene produces the same disparity
+information as a stereo pair, by using motion instead of baseline. This is
+the visual odometry problem of Chapter~\ref{ch:state}, and the depth
+estimates it produces are relative to the motion rather than absolute, which
+is exactly right for a rover that mostly cares about the shape of the ground
+immediately ahead.
+
+Motion-from-structure has the same texture requirement as stereo, and the
+same shadow problem, but it avoids the baseline entirely and it benefits from
+the fact that the camera is moving anyway.
+
+\subsection{The pragmatic combination}
+
+The architecture that emerges from these constraints, and the one implemented
+in the prototype in Part V, is:
+
+\begin{itemize}
+\item A \textbf{global shutter stereo pair} as the primary metric sensor,
+giving depth at 20 to 60\,Hz with a baseline set by the chassis.
+\item A \textbf{monocular wide-angle camera} for situational awareness and
+for the semantic task --- recognising \emph{what} is ahead, which does not
+require scale.
+\item \textbf{Visual odometry} on the stereo pair, giving metric ego-motion
+and correcting wheel slip.
+\item An \textbf{IMU} for the high-rate attitude and acceleration, fused
+with the above.
+\end{itemize}
+
+The division of labour is the point. Recognition and measurement are
+separate problems with separate sensors, and the sensor that answers one
+should not be asked to answer the other.
+
+\section{From depth to terrain: the elevation map}
+
+The output of stereo is a cloud of points. The output that a planner can
+use is an \emph{elevation map\idx{elevation map}}: a grid over the ground in which each cell
+holds the terrain height and, optionally, an uncertainty on that height.
+
+Building it is a bookkeeping problem with two hard parts.
+
+\subsection{The ground plane must be known}
+
+The elevation map is relative to the rover, and the rover's own attitude is
+only known to the accuracy of the IMU and VO. If the estimated ground plane
+is tilted by an angle $\delta$, then a point measured at range $Z$ has a
+height error of approximately $Z \delta$. At 10\,m and one degree of tilt
+error, that is 17\,cm of spurious height --- which is the size of an
+obstacle.
+
+This is why the attitude estimate matters so much, and why the IMU is
+fused tightly rather than being treated as a separate sensor.
+
+\subsection{Resampling and the sparsity of stereo}
+
+Stereo produces points densely near the camera and sparsely far away, because
+disparity falls as depth grows. A naive projection into the elevation grid
+therefore produces a well-sampled near field and a nearly empty far field.
+
+Two corrections are standard. First, the grid is built in a
+\emph{bird's-eye-view} frame, in which the range resolution is constant and
+the sparsity is easier to see. Second, the grid is filtered forward with a
+Bayesian update --- each new measurement updates a cell's height estimate and
+its uncertainty, so that a cell seen once from a single low-parallax ray
+remains marked as uncertain, and is not silently treated as flat ground.
+
+That last point is a safety property, not a refinement. In the rover's own
+footprint, and wherever the terrain was seen only at grazing incidence, the
+elevation map is \emph{not known}, and a planner that treats unknown as flat
+will drive into a hole.
+
+\section{The obstacle catalogue and its thresholds}
+
+Once the elevation map exists, obstacles are found in it by comparing
+neighbouring cells. An obstacle is a region where the height rises above
+some threshold; a pit is a region where it falls.
+
+The thresholds are physical quantities, and they come from the chassis:
+
+\begin{itemize}
+\item A step \textbf{up} of height $h$ is traversable if the wheel can
+climb it, which for a rigid wheel of radius $r$ is roughly $h
+\lesssim 0.5 r$ under good conditions --- the wheel rides up the corner.
+NASA's mobility guidance records a requirement for a large rover vehicle to
+traverse rocks up to 30\,cm in height.
+\item A step \textbf{down} of depth $d$ is traversable if the wheel can
+drop into it without the chassis grounding out. A drop of more than about
+half the wheel radius risks the opposite rocker contacting the ground.
+\item A \textbf{slope} is traversable if the tractive force available
+exceeds the resistance, which for regolith means staying below the material's
+angle of internal friction --- somewhere around 30 to 40 degrees for the
+material itself, but far lower for a vehicle with a finite wheelbase on a
+finite patch of it.
+\end{itemize}
+
+The thresholds are therefore not constants of nature but constants of the
+\emph{chassis}, and they are the interface between Part II and Part IV of
+this book. A rover with 160\,mm wheels and a rover with 80\,mm wheels have
+different step-height limits, different pit limits, and different slope
+limits, and a planner hard-coded with the wrong numbers will confidently
+drive into a wheel it cannot climb.
+
+\begin{keytakeaways}
+\item Monocular vision cannot supply scale, and a learned size prior is not
+an acceptable substitute for a safety decision on an unfamiliar world. The
+safe rule refuses an obstacle unless it is small with high confidence,
+because the asymmetry between the two errors is severe.
+\item Stereo depth error is governed by disparity error, so the baseline is
+set by the chassis width. Depth resolution degrades with the square of
+range, and close-range depth is the accurate one.
+\item Rolling shutter shears the image by $v t_r$; with a wide baseline the
+left and right images shear differently, corrupting disparity. Above about
+0.3\,m/s, a global shutter is a requirement rather than an improvement.
+\item Stereo fails on the Moon for four specific reasons: textureless
+regolith, hard shadow boundaries with no sky fill, low sun angles, and
+rolling-shutter shear. Each produces either missing depth or corrupted
+depth, and the planner must distinguish them.
+\item The elevation map must be built in a bird's-eye-view frame with
+per-cell uncertainty, and \emph{unknown} must be propagated as unknown. A
+planner that treats unknown terrain as flat will drive into a hole.
+\item Step height, pit depth and slope limits are properties of the
+chassis, not constants. They are the interface between the planner and the
+machine, and they must be configured from the actual wheel diameter.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"A better neural network solves the scale problem."} No
+network can recover metric depth from a single view without a prior about
+the world, and the Moon is exactly the world for which the prior is wrong.
+\item \textbf{"Shadow is just a darker version of lit ground."} With no
+atmosphere there is no fill light, so a shadow contains essentially no
+photometric information. The rover is not seeing a dim version of the scene;
+it is seeing nothing.
+\item \textbf{"Global shutter is expensive and only matters at high
+speed."} The shear is $v t_r$ and the disparity error it induces scales with
+the baseline. For a wide-baseline rover the effect is present at walking
+pace.
+\item \textbf{"Depth is depth, so a single depth map suffices."} Depth is
+a measurement with an uncertainty that grows with range, and the missing
+measurements are concentrated exactly where the shadows are.
+\end{commonmyths}

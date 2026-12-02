@@ -1,0 +1,36 @@
+{
+  "pool": [
+    "retro sci-fi pulp",
+    "minimalist geometric",
+    "vaporwave",
+    "blueprint technical drawing",
+    "watercolour",
+    "art deco",
+    "cyberpunk neon",
+    "vintage NASA poster",
+    "Swiss International style",
+    "paper-cut layers",
+    "holographic gradient",
+    "woodcut linocut",
+    "isometric 3D",
+    "ink and line art"
+  ],
+  "draw_order": [
+    "vintage NASA poster",
+    "cyberpunk neon",
+    "art deco",
+    "isometric 3D",
+    "holographic gradient",
+    "minimalist geometric",
+    "woodcut linocut",
+    "blueprint technical drawing",
+    "Swiss International style",
+    "ink and line art",
+    "retro sci-fi pulp",
+    "watercolour",
+    "paper-cut layers",
+    "vaporwave"
+  ],
+  "chosen": "vintage NASA poster",
+  "date": "2026-12-02"
+}

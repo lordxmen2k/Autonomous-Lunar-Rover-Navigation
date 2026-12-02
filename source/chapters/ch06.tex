@@ -1,0 +1,197 @@
+% =====================================================================
+%  Chapter 7
+% =====================================================================
+\chapter{Illumination and Dust}
+\label{ch:illumination}
+
+Two environmental effects shape everything the perception stack does: the
+quality of the light, and the state of the optics. Neither is unique to the
+Moon, but both are far more severe here, and both have direct, published
+engineering responses that a builder can copy.
+
+\section{The light}
+
+\subsection{What the surface actually receives}
+
+The solar constant at the Earth-Moon distance is about 1361\,W/m$^2$, and at
+the Moon essentially the same value, since the two bodies are separated by
+only one per cent of the Earth-Sun distance on average. What changes is the
+\emph{angle}. The lunar surface has no atmosphere to attenuate the beam, so
+the direct illuminance on a horizontal surface is
+
+\begin{equation}
+E = 1361 \cos\theta \; \mathrm{W/m^2},
+\label{eq:irradiance}
+\end{equation}
+
+with $\theta$ the solar zenith\idx{solar zenith angle} angle. At the equator at local noon
+$\theta$ is small and $E$ approaches 1361\,W/m$^2$; at the poles the sun
+never rises more than about 1.5 degrees above the horizon, so the direct
+illuminance on a horizontal surface never exceeds about 35\,W/m$^2$, while a
+\emph{vertical} surface facing the sun receives the full 1361\,W/m$^2$.
+
+This is the geometry that makes polar missions attractive for power and
+dangerous for driving: at the pole, a vertical solar array is efficient and a
+horizontal one is nearly useless, and the low sun angle produces shadow\idx{shadow}s
+long enough to dominate the scene.
+
+\subsection{Why the shadows are black}
+
+The surface albedo\idx{albedo} of lunar regolith is about 0.12. A shadowed region
+receives light only by bounce from surrounding terrain, and because the
+regolith is dark and the geometry is favourable only in narrow cases, the
+illuminance in a shadow is typically one to three orders of magnitude below
+the sunlit scene.
+
+For a stereo matcher this is fatal in a specific way. The shadow boundary is
+a sharp luminance step, not a gradient, and any window-based matcher will
+find strong, high-contrast\idx{illumination ratio} but spurious correspondences across that boundary.
+The result is a band of wrong depth exactly along the shadow edge --- and the
+shadow edge is where the silhouette of an obstacle is.
+
+\subsection{Working inside the constraint}
+
+Three approaches are used in practice, and a prototype should use at least
+one.
+
+\textbf{Exploit the opposition effect.} The Moon's surface brightens
+dramatically at full phase, because light scattered back towards the source
+travels a short path through the shadowed grains and is preferentially
+forward-scattered. The effect is strong enough that a regolith surface is
+brighter when viewed from the direction of the sun than a Lambertian
+prediction would give. For a rover, this is a reason to prefer driving near
+local noon, where the sun is behind the vehicle and the surface ahead is
+viewed close to backscattering geometry.
+
+\textbf{Use the shadow itself.} A shadow is not merely a loss of
+information; it is a \emph{measurement} of the height of whatever cast it.
+The length of a shadow $L$ and the solar elevation $\alpha$ give the
+object's height $h = L \tan\alpha$. This is the basis of the
+shadow-based monocular height estimation used in planetary photogrammetry,
+and it is worth implementing in a prototype because it needs no depth
+measurement at all: only the shadow's extent and the sun's known position.
+
+\textbf{Do not be inside the shadow.} A simple and effective policy is to
+drive with the sun behind and above the vehicle, so that the ground being
+examined is lit. This costs traverse efficiency --- the sun must be roughly
+in the direction of travel --- and it is exactly the constraint that makes
+polar illumination\idx{illumination} interesting and difficult at once.
+
+\section{Dust}
+
+\subsection{Why lunar dust is unlike terrestrial dust}
+
+Terrestrial dust\idx{dust} is usually a nuisance that gets blown away. Lunar dust has
+no such fate, because there is no atmosphere to lift it and no rain to wash
+it down. It stays where it lands.
+
+The more important property is electrostatic\idx{electrostatics}. In vacuum, a grain that has
+been charged by the solar wind retains its charge indefinitely, and in
+shadowed regions the grains acquire charge from the photoelectron sheath that
+the solar wind maintains above the surface. The result is that lunar dust
+adheres to surfaces --- to optical windows, to radiator fins, to solar arrays,
+to wheel surfaces --- rather than being swept off.
+
+\subsection{What dust does to a rover}
+
+NASA's lunar dust challenge document and the NASA-STD-1008 standard\cite{nasastd1008} catalogues the effects, and the categories\cite{nasaDust}
+are worth reproducing because they map directly onto design decisions.
+
+For \textbf{optical equipment} --- cameras, viewports, lidar, solar panel
+surfaces --- the effect is reduced transmission and reduced contrast. The
+document notes specific cases, including a camera whose cover was mounted
+below the deck and whose cover did not prevent all dust from getting on the
+lens. A dusty window is not a gradual degradation; at a certain point the
+image is gone.
+
+For \textbf{mechanisms} the effect is abrasion. Dust that does get between
+moving surfaces acts as an abrasive, and combined with vacuum it removes the
+lubricant film that normally separates surfaces, turning a bearing into a
+brake.
+
+For \textbf{thermal radiators} the effect is a change in emittance. A dusty
+radiator emits less heat, and the thermal margin of the system shrinks
+without any visible sign.
+
+For \textbf{power systems} the effect is on the array. Dust deposition
+reduces the array's output, and unlike a terrestrial panel there is no rain
+to clean it.
+
+\subsection{Mitigations that actually work}
+
+The document's mitigation categories are worth adopting wholesale, because
+they are cheap and they are proven.
+
+\begin{itemize}
+\item \textbf{Shielding.} Keep optics recessed, covered by a sunshade, or
+behind a flip-down cover. A cover that is deployed only during the hazardous
+activity is better than a permanent one, because a permanent cover accumulates
+dust on its own exterior.
+\item \textbf{Electrostatic cleaning.} Charging the surface and
+photophoretic or electrostatic cleaning can remove dust without a mechanical
+wiper, which itself would become a source of abrasion.
+\item \textbf{Engineering margin.} Size the radiator and the array so that
+they still meet the requirement when partly covered, not when clean. The dust
+budget should be an input to the thermal and power designs rather than an
+afterthought.
+\item \textbf{Test with the real thing.} Earth-analogue dust --- basalt
+powder, or a simulant milled to the right particle size and shape --- is
+available and cheap. A rover tested only in a clean laboratory will meet its
+dust problem for the first time in a vacuum chamber or on the Moon.
+\end{itemize}
+
+\begin{deeper}{A note on the opposition effect, because it is counter-intuitive}
+The opposition effect\idx{opposition effect} is one of the few places where the Moon is
+\emph{brighter} than a naive model predicts, and it is worth knowing about
+because it affects any photometric reasoning the rover might attempt --- for
+instance, estimating slope from brightness, which is a technique used in
+lunar photogrammetry to derive topography from single images.
+
+The mechanism: a photon that scatters back towards the source from a shadowed
+grain between other grains has a shorter path through the shadowed region and
+is therefore less attenuated than one that scatters from a fully exposed
+grain. The effect is strongest at small phase angles and vanishes by
+moderate phase.
+
+The consequence for a rover is that brightness is not a reliable proxy for
+slope unless the geometry is controlled. Two surfaces of equal slope can
+differ substantially in brightness depending on their orientation relative to
+the sun and the camera. Any photometric terrain assessment must account for
+the phase angle, and the most robust way to do that is not to use brightness
+at all but to use stereo geometry, which is why stereo remains the primary
+metric sensor even in the presence of dust.
+\end{deeper}
+
+\begin{keytakeaways}
+\item Direct solar illuminance on the lunar surface is $1361
+\cos\theta$\,W/m$^2$ with no atmospheric attenuation. At the poles a
+vertical array sees the full beam and a horizontal one sees almost nothing.
+\item With no skylight, shadows are one to three orders of magnitude darker
+than the sunlit scene, and the shadow boundary is a sharp step that
+fooling stereo matchers.
+\item A shadow is also a measurement: an object's height follows from its
+shadow length and the solar elevation, which makes shadow-based monocular
+height estimation a useful tool when stereo fails.
+\item Lunar dust is electrostatically charged and adheres rather than being
+blown away, so the mitigation strategy is shielding and margin, not
+cleaning.
+\item Dust affects optics, mechanisms, radiators and arrays. A design that
+only meets its requirement when clean will fail.
+\item Brightness is not a reliable proxy for slope on the Moon, because of
+the opposition effect. Use geometry, not photometry, for terrain.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"Dust is a Mars problem more than a lunar one."} Mars has
+dust storms that cover the planet. The Moon has no atmosphere to carry dust,
+so lunar dust is a permanent, adhesive, unremovable deposit.
+\item \textbf{"Shadowed areas on the Moon are just dim."} They are
+effectively unlit, and a camera exposed for the sunlit scene will see
+nothing at all in them.
+\item \textbf{"A wiper keeps the camera clean."} A wiper is a source of
+abrasion, of failure, and of dust accumulation on the wiper itself. It is a
+last resort.
+\item \textbf{"More solar panels solve the dust problem."} Dust reduces
+array output; adding panels to compensate for a fouled array is a poor
+trade.
+\end{commonmyths}

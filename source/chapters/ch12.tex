@@ -1,0 +1,234 @@
+% =====================================================================
+%  Chapter 12
+% =====================================================================
+\chapter{The Local Planner}
+\label{ch:local}
+
+The global planner produces a route. The local planner\idx{local planner} produces the next
+wheel placement. Between those two lies the layer that actually keeps the
+rove\idx{rove}r alive, and it is the layer that must be able to say no.
+
+\section{Why a local layer is necessary}
+
+A global plan is computed on a map. The map is wrong in at least three ways
+at any given moment: it is stale, because the terrain is only known as far as
+the rover has looked; its resolution is finite, so an obstacle smaller than a
+cell is invisible to it; and it is built on a pose estimate that carries
+error.
+
+A local planner closes over the last of these by working directly on the
+current image, and over the second by evaluating the ground at the scale of
+the wheel.
+
+The Mars Exploration Rover implementation, described in the JPL flight\cite{stentz2004}
+software account, does this in a specific and instructive way. GESTALT
+generates local terrain models from stereoscopic image pairs, uses this
+information to evaluate \emph{candidate arc\idx{candidate arc}s} that extend across the terrain
+from the current rover location, ranks the arcs with respect to hazard
+avoidance, minimisation of steering time, and the direction towards the goal,
+and combines the rankings in a weighted vote to select an arc, along which
+the rover is then driven.
+
+Three properties of that design are worth keeping.
+
+\section{Three properties of a good local planner}
+
+\subsection{It votes in different currencies}
+
+The three ranking criteria --- hazard avoidance, steering time, and goal
+direction --- are not the same kind of quantity, and that is the point.
+Hazard avoidance is a constraint expressed as a score. Steering time is a
+cost. Goal direction is a preference.
+
+The vote combines them, and the hazard term is given enough weight to
+override the goal term. This is the mechanism that lets a rover refus\idx{refusal}e to
+drive onto a slope that is steep but nominally on the way to the objective.
+
+\subsection{It plans a short distance ahead}
+
+The candidate arcs extend from the current rover location over a limited
+horizon --- the distance the rover can usefully drive before it needs a new
+observation. The horizon must be short enough that the terrain model is
+still valid and long enough that the rover does not oscillate.
+
+The MER rovers solve this with a \emph{rove} --- a series of individual wheel
+placements between which the rover stops and re-evaluates. The revised
+AutoNav software enables longer traverses per sol than the previous version,
+and the ability to make planning drives easier for operators on Earth.
+
+For a prototype, the analogous concept is the \emph{step}: drive a fixed
+distance, stop, take a new image, re-plan, repeat. The step length is a
+design parameter with a clear trade-off. Short steps mean fresh data and
+more compute; long steps mean fewer stops and more time driving on stale
+information.
+
+\subsection{It can refuse}
+
+This is the property that distinguishes a local planner from a path follower,
+and it is the one that the rover's survival depends on.
+
+A refusal must be able to override the global plan. The rover must be able to
+say: I cannot reach the next waypoint from here, and here is the evidence ---
+this cell is impassable, this region is unobserved, this slope exceeds the
+traction limit. And the rover must then do something else, rather than
+continuing to try.
+
+\section{The arc-generation approach}
+
+The MER approach generates arcs because the rover's motion is fundamentally
+arc-like: it cannot change its heading instantaneously, and a differential
+drive vehicle's instantaneous centre of rotation lies on the line through its
+rear axle. The arcs are, in effect, the set of reachable paths.
+
+For a prototype, the equivalent is a small set of candidate behaviour\idx{behaviour primitive}s, and
+there are two natural ways to build it.
+
+\subsection{The classical dynamic-window approach}
+
+The Dynamic Window Approach (DWA\idx{dynamic window approach}) samples a set of admissible velocity
+commands, propagates each forward for a short time under the kinematic
+model, evaluates each resulting trajectory against the cost map and the
+obstacle map, and scores the trajectories on a weighted combination of
+progress, clearance\idx{clearance} and heading error.
+
+Its advantages are that it handles the kinematics exactly, that it never
+proposes a command the vehicle cannot execute, and that it is fast enough for
+real time. Its weakness is that the velocity sampling is uniform, so it can
+miss narrow passages that require a specific velocity.
+
+\subsection{The trajectory-optimisation approach}
+
+Trajectory-based methods --- DWA's successors, including the timed elastic
+band and model-predictive variants --- optimise a smooth trajectory subject
+to dynamic and geometric constraints, rather than scoring discrete samples.
+
+These handle the vehicle's dynamics better and produce smoother commands,
+which matters for a rover because jerky commands waste energy and shake the
+optics. They cost more compute and they need a good model.
+
+\subsection{What a prototype should use}
+
+For a prototype the recommendation is a \textbf{hybrid}: a small set of
+behaviour primitives, each producing a trajectory, scored against the local
+cost map, with the scoring dominated by safety.
+
+Concretely, the primitives are: drive straight ahead at the current speed;
+turn in place to a specified heading and then drive; turn while driving at a
+reduced speed; and stop. The set is small enough that each trajectory can be
+evaluated exactly, and the scoring is explicit enough that a human can read
+what the machine decided and why.
+
+This is slower than a learned policy and it is far better for a machine whose
+purpose at this stage is to be \emph{understood}.
+
+\section{Scoring a candidate trajectory}
+
+A candidate trajector\idx{candidate trajectory}y is evaluated on at least four axes.
+
+\subsection{Collision and clearance}
+
+Does the trajectory pass through an impassable cell? This is a veto\idx{veto}, not a
+score. The first impassable cell encountered makes the trajectory
+unacceptable regardless of how good it is otherwise.
+
+\subsection{Progress}
+
+How much closer to the current waypoint does the trajectory take the rover?
+This is the goal-direction term, and it is what the global plan is asking for.
+
+\subsection{Cost}
+
+The accumulated terrain cost along the trajectory, from the cost map of
+Chapter~\ref{ch:costmap}. This is the term that makes the rover prefer firm
+ground and avoid soft patches, and it is the term that implements the energy
+objective of Chapter~\ref{ch:energy}.
+
+\subsection{Uncertainty}
+
+How much of the trajectory passes through terrain whose cost is unknown?
+A trajectory that is 90 percent certain and 10 percent unknown is safer than
+one that is 60 percent certain, and the scoring should say so.
+
+\subsection{How the terms combine}
+
+The combination must preserve the veto. A structure that works:
+
+\begin{equation}
+S(\tau) = \begin{cases}
+-\infty & \text{if }\tau\text{ violates a hard constraint} \\
+w_p P(\tau) - w_c C(\tau) - w_u U(\tau) - w_s S_{slip}(\tau)
+& \text{otherwise},
+\end{cases}
+\label{eq:arcscore}
+\end{equation}
+
+with $P$ the progress term, $C$ the terrain cost, $U$ the uncertainty
+penalty and $S_{slip}$ a term for the slip the manoeuvre is expected to
+induce.
+
+The weights are the design decision, and the one rule is that $w_c$ and
+$w_u$ must be large enough that no plausible value of $w_p$ can compensate
+for them. The test for this is simple: set $w_p$ to an absurdly large value
+and confirm that the rover still refuses to drive through impassable terrain.
+If it does not, the weights are wrong.
+
+\section{Refusal, and what happens after}
+
+A refusal is not a failure. It is a report that the local and global plans
+disagree, and it must trigger a defined response.
+
+\begin{enumerate}
+\item \textbf{Stop.} Immediately, before any further motion.
+\item \textbf{Record the reason.} The specific cell, the specific
+constraint, and the observation that established it. This record is the
+evidence that lets the global planner be corrected.
+\item \textbf{Mark the region.} Add the impassable cell and a margin
+around it to the global cost map as prohibited.
+\item \textbf{Re-plan.} Ask the global planner for a route to the same
+waypoint with the prohibition in place. If a route exists, take it. If not,
+advance to a different waypoint.
+\item \textbf{Escalate if repeated.} If the rover refuses the same region
+repeatedly, the problem is not local. Re-derive the terrain model from a
+different viewpoint, and if that fails, stop and wait for better
+illumination.
+\end{enumerate}
+
+Step 5 is the one that distinguishes a system designed for the Moon. On Earth
+a rover that is stuck can often be freed by a person with a winch. On the
+Moon the only options are to try a different approach or to wait, and waiting
+is expensive and may not be available for fourteen days.
+
+\begin{keytakeaways}
+\item A local planner exists to close the gap between a global plan and a
+moving, uncertain, slip-prone vehicle. It works on a short horizon, from
+current imagery, at wheel scale.
+\item The MER design ranks candidate arcs on hazard avoidance, steering time
+and goal direction and combines them in a weighted vote. The three criteria
+are different kinds of quantity, and the hazard term must be able to
+override the goal term.
+\item The local planner must be able to refuse, and a refusal must be a
+first-class outcome with a defined response rather than an error condition.
+\item Candidate trajectories are scored on progress, terrain cost, uncertainty
+and expected slip, with hard constraints applied as vetoes.
+\item The weight test is simple and decisive: set the progress weight to an
+absurd value and confirm the rover still refuses to enter impassable
+terrain. If it does not, the weights are wrong.
+\item Refusal must escalate. A rover refusing the same region repeatedly has
+a global problem --- usually a stale or wrong terrain model --- and the
+correct response is to re-observe under better conditions.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"The local planner just follows the global plan."} If it
+does, the global plan must be perfect, and it cannot be: the map is stale,
+finite-resolution, and built on a pose estimate with error.
+\item \textbf{"Refusing to move is failure."} Refusing to move is the
+system working. Driving into terrain it cannot leave is the failure.
+\item \textbf{"More candidate trajectories make it safer."} Safety comes
+from the veto and from the uncertainty term, not from the density of the
+sampling. A denser sampling that includes unsafe trajectories is a source of
+risk.
+\item \textbf{"Waiting is always an option."} On the Moon, waiting may
+cost fourteen days of illumination, or the mission may not have that much
+time.
+\end{commonmyths}

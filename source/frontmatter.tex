@@ -1,0 +1,240 @@
+% =====================================================================
+%  Front matter
+% =====================================================================
+
+% ---- Half title -------------------------------------------------------
+\thispagestyle{empty}
+\null
+\vfill
+\begin{center}
+  {\sffamily\bfseries\fontsize{20}{24}\selectfont\color{txt}\bookTitle\par}
+  \vspace{12pt}
+  {\sffamily\fontsize{10.6}{13}\selectfont\color{txtdim}\bookSubtitle\par}
+\end{center}
+\vfill
+\null
+\newpage
+
+% ---- Title page -------------------------------------------------------
+\thispagestyle{empty}
+\null
+\vfill
+\begin{center}
+  {\ttfamily\fontsize{8.4}{10}\selectfont\color{accent}\MakeUppercase{Tico Internet LLC}\par}
+  \vspace{22pt}
+  {\sffamily\bfseries\fontsize{26}{30}\selectfont\color{txt}\bookTitle\par}
+  \vspace{14pt}
+  {\sffamily\fontsize{11.4}{14.5}\selectfont\color{txtdim}\bookSubtitle\par}
+  \vspace{30pt}
+  {\textcolor{accent}{\rule{1.9in}{1.2pt}}\par}
+  \vspace{22pt}
+  {\sffamily\fontsize{12.4}{15}\selectfont\color{txt}\bookAuthor\par}
+  \vspace{8pt}
+  {\ttfamily\fontsize{9.4}{12}\selectfont\color{txtdim}\bookEdition\par}
+  \vspace{8pt}
+  {\ttfamily\fontsize{9.4}{12}\selectfont\color{txtdim}DOI \bookDOI\par}
+\end{center}
+\vfill
+\null
+\newpage
+
+% ---- Copyright page ---------------------------------------------------
+\thispagestyle{plain}
+\noindent
+{\sffamily\fontsize{9.4}{13}\selectfont\color{txt}
+\textbf{Copyright}\hfill\bookCopyright\par
+\vspace{10pt}
+\textbf{Publisher}\hfill\bookImprint\par
+\textbf{Edition}\hfill\bookEdition\par
+\textbf{Licence}\hfill\bookLicense\par
+\textbf{DOI}\hfill\bookDOI\par
+\vspace{16pt}
+
+\noindent
+This book is published under the Apache License, Version 2.0. The complete licence
+text is available at \url{https://www.apache.org/licenses/LICENSE-2.0}.\par
+\vspace{12pt}
+
+\noindent
+\textbf{Public content notice.} The content of this book is public and
+non-classified. Every fact, figure, measurement, and quotation presented here is
+drawn from published and openly available sources --- peer-reviewed papers,
+preprints, government technical reports, mission documentation, and manufacturer
+datasheets --- each identified in the source ledger and, where the claim is
+load-bearing, cited in the text with its primary reference. Nothing in this
+volume is derived from restricted, proprietary, or export-controlled material.
+It is published under an open licence for free educational and research use.\par
+\vspace{12pt}
+
+\noindent
+\textbf{Scope and safety.} The rover designs described here are educational
+prototypes. No design in this book has been flight-qualified, tested in vacuum,
+or operated on the Moon. Building and operating a mobile robot carries real
+physical risk: rotating mechanisms, stored energy, and heavy structures on
+uneven ground can injure people and damage property. Build on a bench before you
+build on wheels, keep people clear of moving parts, and use a physical
+emergency stop that removes power to the drive motors.\par
+\vspace{12pt}
+
+\noindent
+\textbf{Facts current as of} \bookFactsDate.\par
+\vspace{12pt}
+
+\noindent
+\textbf{Reproduction and verification.} Every figure in this book is generated
+from a named, inspectable data source by a script carried with the manuscript.
+Chapter \ref{ch:testprotocol} states where each input came from and how it may be
+re-derived.\par
+\vspace{12pt}
+
+\noindent
+\textbf{Notation.} Vectors are bold; scalars are italic. $\mathrm{m}$, $\mathrm{s}$,
+$\mathrm{kg}$, $\mathrm{N}$, $\mathrm{W}$, $\mathrm{J}$ and $\mathrm{A}$ are
+SI units throughout. Elevation is measured from the lunar mean radius unless
+stated otherwise. Angles are in degrees unless the text says otherwise.\par
+}
+\newpage
+
+% ---- Dedication -------------------------------------------------------
+\thispagestyle{empty}
+\null
+\vfill
+\begin{center}
+\begin{minipage}{0.78\textwidth}
+\centering
+\begin{epigraph}
+There is no point on the Moon where you can put down a wheel and expect the
+ground to behave the way it did where you picked it up.
+\end{epigraph}
+\end{minipage}
+\end{center}
+\vfill
+\null
+\newpage
+
+% ---- Epigraph ---------------------------------------------------------
+\thispagestyle{empty}
+\null
+\vfill
+\begin{center}
+\begin{minipage}{0.80\textwidth}
+\centering
+\small\itshape\color{txtdim}
+A rover that drives onto a slope it cannot climb is not lost. It is merely
+stationary, in a place from which no signal will return it.
+\end{minipage}
+\end{center}
+\vfill
+\null
+\newpage
+
+% ---- Contents ---------------------------------------------------------
+\pagenumbering{roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+
+% ---- List of figures ---------------------------------------------------
+\listoffigures
+\newpage
+
+% ---- List of tables ----------------------------------------------------
+\listoftables
+\newpage
+
+% ---- Foreword ---------------------------------------------------------
+\chapter*{Foreword}
+\addcontentsline{toc}{chapter}{Foreword}
+
+The hardest part of building a robot that drives itself across the Moon is not
+the driving. Driving is a solved problem in the sense that every important
+decision has been made, published, and flown: a rocker-bogie chassis, six
+motors, a differential, grousers cut into aluminium wheels, a planner that
+costs the terrain, and a stereo pair that looks at the ground ahead. Mars has
+had rovers of that kind since 1997, and they have covered tens of kilometres
+without anyone at the controls touching the wheel.
+
+The hard part is everything around the driving. It is knowing what the ground
+under the next wheel actually is, when the only light comes from a sun at ten
+degrees above the horizon and the only texture is a grey dust that has been
+ground up for four billion years. It is deciding, before the front wheel
+arrives, that the slope ahead is not a slope but the near wall of a crater
+whose far side cannot be seen from here. It is doing all of that within a
+control loop fast enough to be useful, with a computer that has to survive a
+night fourteen days long, and then doing it again tomorrow without being told.
+
+This book is about that. It is written for people who want to build the thing,
+and for people who want to understand why the thing is built the way it is.
+
+It does not treat the Moon as a backdrop. The regolith is not sand and it is
+not gravel; it behaves in a way that has its own mathematics, and a rover
+designed as though it were sand will sink, slip, and stop. The lighting is not
+dim and it is not even; it is extreme in both directions, and the fourteen-day
+night is a thermal design problem before it is a power problem. The craters
+are not obstacles in the way a rock is an obstacle; they are structures with
+their own geometry, and a crater rim that looks passable in an orbital image
+may be something else entirely at ground level.
+
+Where possible, this book argues from measurements rather than from
+description. Where a number is a measurement, it is cited to the document that
+made it. Where a number is an estimate, it is labelled as one, and where it is
+an extrapolation from a fitted law, the boundary between the measured region
+and the modelled one is drawn on the figure itself. A book about a machine
+that must not go somewhere it cannot come back from has no business being
+vague.
+
+The prototype described in the final part is meant to be buildable: a specific
+list of parts with current prices, a chassis that can be made on a table with
+common tools, a wiring scheme, and a software stack that runs on a commodity
+single-board computer. It is deliberately not a flight design. It is a machine
+you can put on regolith simulant in a garage and watch refuse to drive into a
+crater.
+
+\newpage
+
+% ---- How to use this book ---------------------------------------------
+\chapter*{How to Use This Book}
+\addcontentsline{toc}{chapter}{How to Use This Book}
+
+The book has six parts and can be read in more than one order.
+
+\textbf{Parts I and II --- the problem and the eyes.} Chapters 1 to 3 set out
+what autonomy on the Moon has to mean, and why the Moon is a harder place than
+Mars to drive. Chapters 4 to 7 build the perception stack from photon to
+traversability: what a stereo camera measures, why scale is the whole problem,
+how rock and crater detection is actually done, and what the lighting and the
+dust do to all of it.
+
+\textbf{Part III --- the planning stack.} Chapters 8 to 12 are the core of the
+book. The global planner, the traversability cost map, the energy model that
+makes a route \emph{efficient} rather than merely short, the local reflex
+layer, and the specific problem of craters.
+
+\textbf{Part IV --- the machine.} Chapters 13 to 17 settle the platform
+question with numbers rather than adjectives, describe the rocker-bogie and
+why it works, and specify the electronics, the power system, and the parts
+list.
+
+\textbf{Part V --- the build.} Chapters 18 to 22 are workshop instructions:
+chassis assembly, wiring, the software stack, bring-up and calibration, and a
+test protocol that starts with simulant in a box.
+
+\textbf{Part VI --- the whole system.} Chapters 23 to 26 assemble the pieces
+into an autonomy stack, define what to measure and how, catalogue what breaks
+first, and describe the road from a garage prototype to a flight candidate.
+
+Readers who want to build rather than to understand can go straight to Parts
+IV and V and treat Part III as the theory they will need when the machine does
+something unexpected. Readers who want the science can read Parts I to III and
+skip the workshop chapters. The chapters are written to be read out of order
+without losing the thread; each one states its own premises before using them.
+
+Three conventions are worth knowing in advance. First, every number carries
+its provenance: a measured quantity is cited to its source, a fitted quantity
+to the fit, and an extrapolated quantity is drawn past a visible boundary. Second,
+the book distinguishes \emph{what has flown} from \emph{what has been
+proposed}; a great deal of the lunar navigation literature is the second kind,
+and the difference matters. Third, where the literature disagrees, the
+disagreement is reported rather than resolved by assertion.
+
+\newpage

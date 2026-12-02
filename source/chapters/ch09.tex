@@ -1,0 +1,270 @@
+% =====================================================================
+%  Chapter 9
+% =====================================================================
+\chapter{Simulation and Testbeds}
+\label{ch:simulation}
+
+A rover that will not be tested before it is flown is a rover that will be
+tested for the first time on the Moon. This chapter is about the ladder of
+testbeds that stands between a simulator\idx{simulator} and a simulant bed, and about what
+each rung actually proves.
+
+\section{The ladder}
+
+There are five rungs, and they are not interchangeable.
+
+\begin{enumerate}
+\item \textbf{Mathematical and algorithmic tests.} The planner, the cost
+map, the filter and the controllers are tested against synthetic inputs with
+known answers. This rung proves the logic.
+\item \textbf{Software-in-the-loop simulation.} The full stack runs against
+a simulated robot in a simulated world. This rung proves the integration.
+\item \textbf{Hardware-in-the-loop.} The real compute, the real cameras
+and the real motor controllers run against a simulated plant. This rung
+proves the timing and the interfaces.
+\item \textbf{Simulant bed.} The real rover drives on regolith simulant
+under a controlled and instrumented test. This rung proves the mechanics.
+\item \textbf{Field test.} The real rover drives on real terrain, outdoors,
+with real sunlight. This rung proves the perception.
+\end{enumerate}
+
+Most projects fail by stopping at rung 2 and calling it done. The gaps
+between the rungs are where the surprises are, and each gap has a specific
+character.
+
+\section{What the simulators actually offer}
+
+\subsection{CARLA}
+
+CARLA\idx{CARLA} is an autonomous-driving simulator built on Unreal Engine, and CARLA
+1.0 moved to Unreal Engine 5.8 in November 2026. Its sensors include RGB,
+depth, semantic and instance segmentation, optical flow and fisheye cameras,
+plus lidar, radar, GNSS, IMU and V2X. It provides 15 open maps, from the
+classic towns to the large Town12, Town13 and Town15 maps, with custom maps
+supported through the ASAM OpenDRIVE standard and OpenStreetMap import.
+ScenarioRunner, OpenSCENARIO, Scenic and the CARLA Leaderboard provide the
+scenario and evaluation framework. Python is supported from 3.10 to 3.15.
+
+Two features matter for this project.
+
+The \textbf{no-rendering mode} disables rendering while retaining the
+traffic simulation and road behaviour, which makes it fast enough for
+learning workloads that do not need graphics.
+
+The \textbf{multi-client architecture} allows clients on the same or
+different nodes to control separate actors, and \textbf{secondary servers}
+can render sensors on additional GPUs, separating the simulation from the
+rendering workload. This is how a vision-based reinforcement-learning
+workload is made to scale across a machine.
+
+CARLA 1.0 also introduces \textbf{Agentic CARLA\idx{Agentic CARLA}}: a library of 64\cite{carla2026}
+procedures, vetted by the CARLA team, covering setup, builds, packaging and
+asset management. An AI agent can describe what it wants \textemdash{} for
+example, to mount a front camera and a lidar and save their data, to write
+a scenario where a car cuts in from the right, or to evaluate an agent on a
+set of Leaderboard routes \textemdash{} and the procedures carry it out.
+
+That last point is worth pausing on, because it is a genuine change in what
+a language model is for in a robotics project. The language model does not
+drive the car. It writes the scenario, runs the evaluation, and reads back
+the results. This is a better use of a language model than any attempt to
+make it the controller, and it is the same division of labour that
+Chapter~\ref{ch:global} describes for the MER software.
+
+\subsection{Isaac Lab and Isaac Sim}
+
+Isaac Lab\idx{Isaac Lab} is NVIDIA's GPU-accelerated simulation framework for robot
+learning, and the 3.0 beta series is built on Isaac Sim 6.0 with
+multi-backend physics, a pluggable renderer system, Warp-native data
+pipelines and a kit-less installation mode. The stable line is the 2.3
+series on Isaac Sim 5.1.
+
+For this project the relevant capabilities are the \textbf{tiled rendering\cite{isaaclab2025}
+pipeline} of the RTX renderer, which supports thousands of cameras in
+parallel and scales sensor throughput linearly with GPU resources, and the
+large-scale parallel environment support.
+
+The benchmark published with the Isaac Lab paper is the number to know:
+with eight GPUs and 16,384 environments, a dexterous manipulation task
+reaches over 900,000 frames per second in training and another task exceeds
+1.6 million. The paper is explicit that in perceptive tasks the simulation
+speed depends on the combination of PhysX and rendering speeds, with the
+latter typically dominating.
+
+That last sentence is the important one for a vision-based rover. The
+throughput that makes Isaac Lab transformative for state-based learning
+does not automatically carry to camera-based learning, because rendering
+dominates.
+
+The available environment list also matters: the perceptive environments are
+named with explicit \texttt{-RGB-}, \texttt{-Depth-} and \texttt{-Camera-}
+tags and require the \texttt{--enable\_cameras} flag, and there is a
+\texttt{Isaac-Cartpole-RGB-ResNet18-v0} task that trains on features from a
+frozen pretrained vision encoder rather than on raw pixels, which is an
+interesting middle rung.
+
+There is \textbf{no built-in racing task}. A rover environment has to be
+built, and that build is itself a substantial piece of work.
+
+\subsection{Other options}
+
+Several lighter simulators are worth knowing about for a prototype.
+
+\textbf{F1TENTH Gym} provides planar map-based simulation for autonomous
+racing. \textbf{AutoDRIVE} provides three-dimensional dynamics and
+rendering. \textbf{racing\_dreamer} trains a model-based agent in
+simulation and transfers it to small-scale race cars without finetuning;
+the underlying work showed that model-based agents capable of learning in
+imagination substantially outperform model-free agents in performance,
+sample efficiency, task completion and generalisation.
+
+The \textbf{OpenAI Car Racing} environment is the cheapest useful option
+of all, and it is the one this book's curriculum discussion draws on, because
+it exposes exactly the parameters that matter: road curvature and obstacle
+probability, with observations that are RGB bird's-eye-view images together
+with the parameter values, and actions that are steering, acceleration and
+braking.
+
+\subsection{What a simulator does not model}
+
+This is the list that a builder most needs, and it is rarely written down.
+
+A physics simulator does not model the regolith. It models a rigid wheel on a
+deformable surface at best, and the deformable-surface models are
+approximations whose parameters must be fitted to a drawbar pull test.
+
+A renderer does not model the opposition effect, the opposition surge, or
+the way a low sun makes a shadowed region a hard black edge.
+
+A simulator does not model dust adhering to an optical window.
+
+A simulator does not model the fourteen-day night, or the thermal
+consequences of entering one.
+
+A simulator does not model the fact that the sun's position changes during
+the traverse, so that the terrain that was lit when the route was planned is
+in shadow when the rover arrives.
+
+That last one is the most consequential, and it is the cheapest to fix: run
+the same route twice, with the sun at two different elevations, and check
+that the behaviour is still correct.
+
+\section{Sim-to-real}
+
+The question a builder actually needs answered is: \emph{does training in
+simulation help on the real machine?}
+
+\subsection{The general finding}
+
+The clearest published result is from \textbf{OmniLRS\idx{OmniLRS}}, a synthetic lunar
+realism simulator built on Isaac Sim. Its central finding is that a YOLOv8\cite{omnilrs2023}
+detector trained \emph{only} on synthetic data lands within about 5 percent
+of the same detector trained on real data, and that synthetic pretraining
+followed by real finetuning beats real-only training by about 14 percent in
+average precision. Path-traced rendering was the key ingredient.
+
+That is a good result and it is specific: the gain comes from the realism of
+the rendering, not from the realism of the physics. A simulator that renders
+the Moon faithfully and models the regolith badly is still useful for
+perception, because perception is the part that is hard to model and the
+part that transfers worst.
+
+\subsection{Generating the training distribution}
+
+The other approach is to generate the training data from a physical model of
+the terrain rather than from a renderer of the terrain. NASA's Ames Research
+Center's \textbf{RSIM} simulator for Gazebo\idx{Gazebo} does this: it generates
+simulated lunar terrain with realistic illumination and lens flare, and it
+fakes the limited resolution of real digital elevation models by synthesising
+fractal detail, inserting rocks drawn from real lunar size-frequency
+distributions.
+
+The lunar size-frequency distribution used there is the same quantity this
+book measures directly in Figure~\ref{fig:sfd}. A builder can therefore
+construct a terrain population whose statistics are \emph{measured} rather
+than invented.
+
+\subsection{The domain randomisation argument}
+
+Domain randomisation \textemdash{} varying the lighting, the soil properties,
+the sensor characteristics and the vehicle parameters across the training
+distribution \textemdash{} is the standard technique for making a policy robust
+to the gap between the simulator and the world.
+
+But note what the simulation work actually finds: domain randomisation\idx{domain randomisation}
+improves robustness to parameter variation, but it does not by itself resolve
+the mismatch introduced by a real perception pipeline, because it operates on
+the simulator's parameters and not on the real camera's characteristics.
+
+The two techniques are complementary, and a prototype should use both:
+randomise to cover the parameter space, and use a physically faithful
+renderer to cover the appearance space.
+
+\section{Testing without a simulator}
+
+A simulator is a tool for testing many things at once. Some of the most
+important tests need none.
+
+\subsection{Testing the planner}
+
+As Chapter~\ref{ch:global} described, the global planner is tested against
+brute force on random cost maps, and the local planner is tested by
+generating scenarios and asserting the safety properties. Neither needs a
+simulator, and both should be done before one is involved.
+
+\subsection{Testing the perception on real images}
+
+The perception stack can be tested on \emph{recorded} imagery, including
+orbital LROC narrow-angle camera frames and real rover images from the
+Apollo and Chang'e missions, with the outputs compared against
+hand-labelled ground truth. This is the highest-value test that does not
+require a rover, and it should be run on every change to the perception
+code.
+
+\subsection{Testing on simulant}
+
+The mechanical tests \textemdash{} drawbar pull, step climbing, slope climbing,
+slip measurement \textemdash{} are best done on a real bed of regolith simulant
+with the real wheels. The NASA Glenn drawbar pull procedures exist precisely
+for this and are the reference for how to do it.
+
+\begin{keytakeaways}
+\item The testbed ladder is mathematical tests, software in the loop,
+hardware in the loop, simulant bed, field test. Each gap has a different
+character and each one catches a different class of bug.
+\item CARLA 1.0 offers 64 vetted \emph{Agentic CARLA} procedures through\cite{carla2026}
+which a language model can build servers, populate towns, mount sensors,
+write scenarios and evaluate Leaderboard routes \textemdash{} a genuinely good
+use of a language model in a robotics project.
+\item Isaac Lab's tiled rendering pipeline scales to thousands of parallel
+cameras, but rendering dominates throughput in perceptive tasks, so the
+headline frames-per-second figures do not carry over to vision-based
+learning without adjustment.
+\item Simulators do not model the regolith, the opposition effect, dust
+adhesion, the night, or the sun's motion during a traverse. The last of
+these is the cheapest to test and the most often missed.
+\item OmniLRS found that a detector trained only on synthetic data lands
+within about 5 percent of a real-trained one, and that synthetic pretraining
+plus real finetuning beats real-only by about 14 percent. The gain comes
+from rendering realism, not physics realism.
+\item Domain randomisation covers the parameter space; a physically faithful
+renderer covers the appearance space. A prototype needs both.
+\item The highest-value test requiring no rover at all is running the
+perception stack against recorded orbital and rover imagery and comparing
+with hand labels.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \textbf{"If it works in the simulator, it works on the Moon."} The
+simulator does not model the regolith, the opposition effect, the dust or
+the moving sun. It proves the logic and the integration, and nothing else.
+\item \textbf{"Better physics fidelity is what matters."} For perception
+the physics fidelity barely matters, because the perception problem does not
+involve the physics. Rendering fidelity is what transfers.
+\item \textbf{"Domain randomisation solves sim-to-real."} It covers
+parameter variation. It does not cover a real camera's characteristics, and
+it does not cover a terrain the simulator never generated.
+\item \textbf{"Simulation is more reliable than a simulant bed."} For
+mechanical questions it is not. A drawbar pull test on a real bed of
+simulant is the only measurement that settles the question.
+\end{commonmyths}\cite{carla2026}

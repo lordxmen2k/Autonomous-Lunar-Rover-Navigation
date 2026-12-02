@@ -1,0 +1,91 @@
+% =====================================================================
+%  Back cover — Autonomous Lunar Rover Navigation
+%  Typeset standalone at the 6 x 9 in trim, full bleed.
+%  Vertical positions are measured in inches from the foot of the page.
+% =====================================================================
+\documentclass{article}
+\usepackage[paperwidth=6in,paperheight=9in,margin=0pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\setmainfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setsansfont{Outfit}[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]
+\setmonofont{DejaVu Sans Mono}[
+  UprightFont={DejaVu Sans Mono}, BoldFont={DejaVu Sans Mono Bold},
+  Ligatures={TeX}]
+
+\definecolor{ink}{HTML}{14110E}
+\definecolor{accent}{HTML}{7FC8D8}
+\definecolor{txt}{HTML}{EDE7DE}
+\definecolor{dim}{HTML}{A29786}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay]
+  % ---- the plate, full bleed (a different crop from the front) -----------
+  \node[anchor=south west,inner sep=0] at (current page.south west)
+    {\includegraphics[width=\paperwidth,height=\paperheight]{../figures/cover_back_art.jpg}};
+
+  % ---- title strip -------------------------------------------------------
+  \node[anchor=south west,inner sep=0,text=accent] at ([xshift=0.60in,yshift=8.30in]current page.south west)
+    {\fontsize{9.2}{11}\selectfont\sffamily\bfseries
+     {\addfontfeatures{LetterSpace=15}AUTONOMOUS LUNAR ROVER NAVIGATION}};
+
+  \fill[accent] ([xshift=0.60in,yshift=8.04in]current page.south west)
+         rectangle ([xshift=5.40in,yshift=8.06in]current page.south west);
+
+  \node[anchor=south west,inner sep=0,text=dim] at ([xshift=0.60in,yshift=7.70in]current page.south west)
+    {\fontsize{9.8}{12}\selectfont\sffamily Gerald Enrique Nelson Mc Kenzie};
+
+  % ---- blurb -------------------------------------------------------------
+  \node[anchor=north west,inner sep=0,text=txt,align=left] at ([xshift=0.60in,yshift=7.26in]current page.south west)
+    {\fontsize{8.3}{11.6}\selectfont\sffamily
+     The Moon has no GPS, no atmosphere, and no second chance. A rover there\\
+     must see the ground ahead, decide what it can cross, and refuse the\\
+     terrain it cannot leave --- with nobody at the controls.\\[9pt]
+     This book builds that machine from first principles. It begins with\\
+     the physics of lunar regolith, which is not sand, and with the numbers\\
+     that decide whether a route is possible: the Bekker parameters of the\\
+     soil, the slip of a wheel on it, the energy a traverse actually costs.\\[9pt]
+     It then takes the perception stack from photons to traversability, the\\
+     planning stack from cost map to refusal, and the hardware from a\\
+     rocker-bogie chassis to a parts list with current prices.\\[9pt]
+     \textbf{Every rover that has driven on the Moon has been wheeled.}\\[9pt]
+     \textbf{This book explains why, with measurements.}\\[9pt]
+     Twenty-four chapters, a working prototype, and a test protocol that\\
+     begins with regolith simulant in a bucket.};
+
+  % ---- parts -------------------------------------------------------------
+  \node[anchor=south west,inner sep=0,text=accent] at ([xshift=0.60in,yshift=2.72in]current page.south west)
+    {\fontsize{6.8}{8}\selectfont\sffamily\bfseries {\addfontfeatures{LetterSpace=18}INSIDE}};
+
+  \node[anchor=north west,inner sep=0,text=txt,align=left] at ([xshift=0.60in,yshift=2.58in]current page.south west)
+    {\fontsize{8.6}{11.8}\selectfont\sffamily
+     I \quad The Problem and the Machine\\
+     II \quad Seeing the Ground\\
+     III \quad Deciding Where to Go\\
+     IV \quad The Machine\\
+     V \quad Building It\\
+     VI \quad The Whole System};
+
+  % ---- footer ------------------------------------------------------------
+  \node[anchor=south west,inner sep=0,text=dim,align=left] at ([xshift=0.60in,yshift=0.72in]current page.south west)
+    {\fontsize{8.0}{11.2}\selectfont\sffamily
+     \textcopyright\ 2026 Gerald Enrique Nelson Mc Kenzie, Tico Internet LLC.\\
+     Published under the Apache License, Version 2.0.\\
+     The complete licence text is available at\\
+     www.apache.org/licenses/LICENSE-2.0};
+\end{tikzpicture}
+\end{document}
