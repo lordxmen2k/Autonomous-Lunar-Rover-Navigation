@@ -137,6 +137,14 @@ for n in range(1, 25):
 gate('all 24 chapters present', not any(f.startswith('chapter') for f in failures),
      '')
 
+# --- 11b. nothing runs past the measure ---------------------------------
+overfull = []
+for m in re.finditer(r'Overfull \\hbox \(([0-9.]+)pt too wide\)', log):
+    overfull.append(float(m.group(1)))
+worst = max(overfull) if overfull else 0.0
+gate('no overfull boxes', worst <= 1.0,
+     f'{len(overfull)} overfull, worst {worst:.2f}pt')
+
 # --- 12. the index is populated ----------------------------------------
 idx = (SRC / 'main.ind').read_text(errors='ignore') if (SRC / 'main.ind').exists() else ''
 entries = len([ln for ln in idx.splitlines() if ln.lstrip().startswith(chr(92)+'item')])

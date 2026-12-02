@@ -154,9 +154,11 @@ one that is 60 percent certain, and the scoring should say so.
 The combination must preserve the veto. A structure that works:
 
 \begin{equation}
+\small
 S(\tau) = \begin{cases}
 -\infty & \text{if }\tau\text{ violates a hard constraint} \\
-w_p P(\tau) - w_c C(\tau) - w_u U(\tau) - w_s S_{slip}(\tau)
+w_p P(\tau) - w_c C(\tau)\
+- w_u U(\tau) - w_s S_{slip}(\tau)
 & \text{otherwise},
 \end{cases}
 \label{eq:arcscore}

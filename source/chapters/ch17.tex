@@ -21,11 +21,11 @@ For the prototype of Chapter~\ref{ch:electronics}, the loads are:
 
 \begin{table}[htbp]
 \centering
-\small
+\footnotesize
 \caption{Prototype power budget. The compute figure is the dominant term
 and the one most sensitive to the choice of computer.}
 \label{tab:power}
-\begin{tabular}{lrrl}
+\begin{tabularx}{\textwidth}{@{}L{0.26\textwidth}rrX@{}}
 \toprule
 \textbf{Load} & \textbf{Typical} & \textbf{Peak} & \textbf{Note} \\
 \midrule
@@ -39,7 +39,7 @@ Compute + USB + radio & --- & --- & Included above \\
 \rowcolor{panel}
 \textbf{Total} & \textbf{20--30\,W} & \textbf{35--40\,W} & \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 The peak figure matters as much as the typical one, because it determines

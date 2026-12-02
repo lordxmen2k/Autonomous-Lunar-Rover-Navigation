@@ -66,10 +66,12 @@ So the cost map has two kinds of field, and the planner must treat them
 differently:
 
 \begin{equation}
+\small
 c(\mathbf{x}) =
 \begin{cases}
 +\infty & \text{if a hard constraint is violated} \\
-w_s s(\mathbf{x}) + w_r r(\mathbf{x}) + w_e e(\mathbf{x}) + w_u u(\mathbf{x}) \\
+w_s s(\mathbf{x}) + w_r r(\mathbf{x})\
++ w_e e(\mathbf{x}) + w_u u(\mathbf{x}) \\
 & \text{otherwise},
 \end{cases}
 \label{eq:cost}

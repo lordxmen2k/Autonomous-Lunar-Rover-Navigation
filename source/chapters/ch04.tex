@@ -46,7 +46,7 @@ read carefully.
 
 \begin{table}[htbp]
 \centering
-\small
+\footnotesize
 \caption{Cost of transport and mobility characteristics for wheeled and legged
 space robots, as compiled by Kolvenbach, Breitenstein, Gehring and Hutter of
 ETH Zurich from published specifications. COT is dimensionless; a lower value
@@ -54,10 +54,10 @@ is more energy-efficient. The wheeled Opportunity and Spirit figure of 1.38 is
 the reference value for a wheeled rover that has actually driven on another
 planet.}
 \label{tab:cot}
-\begin{tabular}{llrrrrr}
+\begin{tabularx}{\textwidth}{@{}L{0.17\textwidth}lrrrrr@{}}
 \toprule
-\textbf{System} & \textbf{Type} & \textbf{Mass} & \textbf{Max speed} &
-\textbf{Max slope} & \textbf{Max obstacle} & \textbf{COT} \\
+\textbf{System} & \textbf{Type} & \textbf{Mass} & \textbf{Speed} &
+\textbf{Slope} & \textbf{Obstacle} & \textbf{COT} \\
  & & \textbf{(kg)} & \textbf{(mm/s)} & \textbf{(deg)} & \textbf{(cm)} & \\
 \midrule
 \rowcolor{panel}
@@ -73,7 +73,7 @@ Opportunity / Spirit & wheeled & 1651 & 46 & 17 & 25 & \textbf{1.38} \\
 Curiosity & wheeled & 8241 & 40 & --- & 75 & --- \\
 Solero & wheeled & 124 & 500 & 30 & --- & --- \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 The headline is the last row of the legged block against the Opportunity row.\cite{kolvenbach2017}
@@ -206,13 +206,13 @@ have something concrete behind them.
 
 \begin{table}[htbp]
 \centering
-\small
+\footnotesize
 \caption{Lunar and planetary rover specifications. Every lunar rover that has
 operated on the surface is wheeled; no legged rover has yet operated on the
 Moon. Sources are the mission pages and the primary papers cited in the
 source ledger.}
 \label{tab:missions}
-\begin{tabular}{lrrll}
+\begin{tabularx}{\textwidth}{@{}L{0.19\textwidth}rL{0.16\textwidth}L{0.18\textwidth}X@{}}
 \toprule
 \textbf{Rover} & \textbf{Mass} & \textbf{Power} & \textbf{Running gear} &
 \textbf{Notes} \\
@@ -227,7 +227,7 @@ Perseverance & 1{,}025\,kg & MMRTG, $\sim$110\,W & 6 wheels, rocker-bogie & 52.5
 Curiosity & 899\,kg & MMRTG & 6 wheels, rocker-bogie & 17 cameras \\
 ExoMars RF & 310\,kg & Solar + RHU & 6 wheels, wheel-walking & Launch 2028, land 2030 \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 Two rows of that table carry the argument of this chapter.

@@ -19,11 +19,11 @@ interchanged.
 
 \begin{table}[htbp]
 \centering
-\small
+\footnotesize
 \caption{Power rails. The separation between the motor rail and the compute
 rail is the single most important electrical decision in the design.}
 \label{tab:rails}
-\begin{tabular}{llll}
+\begin{tabularx}{\textwidth}{@{}L{0.125\textwidth}L{0.24\textwidth}L{0.185\textwidth}X@{}}
 \toprule
 \textbf{Rail} & \textbf{Source} & \textbf{Load} & \textbf{Notes} \\
 \midrule
@@ -32,7 +32,7 @@ Motor & 7.4\,V direct & 6 drives & Starved by stall current; separate return \\
 Compute & 7.4\,V $\rightarrow$ 5\,V buck & Jetson, cameras & Regulated, filtered \\
 Logic & 7.4\,V $\rightarrow$ 3.3\,V LDO & IMU, sensors & Low noise \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 The topology is a star, and the star point --- where all the grounds meet ---

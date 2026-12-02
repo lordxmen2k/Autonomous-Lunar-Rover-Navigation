@@ -105,6 +105,13 @@
 \usepackage{pgfplots}
 \usepackage{booktabs}
 \usepackage{tabularx}
+% A wrapped, ragged-right column for tables that must fit the
+% 4.6 inch measure of the 6 x 9 trim.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Tighter column separation than the booktabs default: every
+% table in the book is near the measure.
+\setlength{\tabcolsep}{4pt}
+
 \usepackage{longtable}
 \usepackage{array}
 \usepackage{multirow}
