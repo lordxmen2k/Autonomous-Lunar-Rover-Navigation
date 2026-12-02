@@ -20,13 +20,13 @@ and the cover all read it from there, so a swap is one edit.
 
 | Property | Value |
 |---|---|
-| Pages | 235 (including the front and back cover leaves) |
-| Body word count | 51,383 |
+| Pages | 241 (including the front and back cover leaves) |
+| Body word count | 54,132 |
 | Chapters | 24, in 6 parts |
-| Figures | 8 (4 computed from the crater catalogue, 4 schematics) |
+| Figures | 9 (4 computed from the crater catalogue, 4 schematics, 1 orbital strip) |
 | Tables | 14 |
-| Index headwords | 139 |
-| PDF bookmarks | 177 |
+| Index headwords | 140 |
+| PDF bookmarks | 178 |
 | Trim | 6 x 9 in |
 | Type 3 fonts | 0 |
 
