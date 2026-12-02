@@ -20,7 +20,7 @@ The final part is a build: a chassis specification derived from the terrain cons
 
 The mathematics is given in full: the Bekker sinkage and rolling-resistance relations, the drawbar pull balance, the path-cost functional, the cost-of-transport and specific-energy metrics, the elevation and slip models, and the score function that preserves a hard veto. Every concept is explained from first principles, with sidebars for depth and no unexplained jargon.
 
-241 pages, 24 chapters in 6 parts, 9 original figures, 14 tables, 140 index headwords and 178 PDF bookmarks.
+242 pages, 24 chapters in 6 parts, 9 original figures, 14 tables, 140 index headwords and 178 PDF bookmarks.
 
 Subject headings: Lunar rovers - Navigation and autonomy; Robotic vehicles - Planning and control; Robot vision - Terrain perception; Regolith - Trafficability and wheel interaction; Path planning - Robotics; Moon - Surface exploration; Space robotics - Prototyping.
 
